@@ -344,7 +344,7 @@ TYPES.convoyeur={label:'Convoyeur',prefix:'C',vh:250,
   commentHint:"Liaison avec quoi ? Environnement, contraintes, accès…",
   dims:[{k:'longueur',label:'Longueur',x:170,y:36},{k:'largeur',label:'Largeur',x:350,y:36},{k:'hauteur',label:'Hauteur',x:42,y:132}],
   fields:[
-    {k:'incl',label:'Inclinaison',kind:'num',unit:'°'},
+    {k:'incl',label:'Inclinaison',kind:'yesno',sub:[{k:'incl_info',label:'Précisions',kind:'text',ph:'ex. env. 15°, monte de 300 à 900 mm, angle inconnu…'}]},
     {k:'t_charge',label:'Température de la charge',kind:'num',unit:'°C'},
     {k:'t_amb',label:'Température ambiante',kind:'num',unit:'°C'},
     {k:'poids',label:'Poids de la charge',kind:'text',ph:'ex. 5 kg par pièce, 30 kg/m'},
@@ -373,7 +373,7 @@ TYPES.convoyeur={label:'Convoyeur',prefix:'C',vh:250,
     s+=L(70,fy,70,28,'ext')+L(280,fy,280,28,'ext')+D(70,36,280,36);
     s+=L(324,fy,324,28,'ext')+L(376,fy,376,28,'ext')+D(324,36,376,36);
     s+=L(70,fy,30,fy,'ext')+D(42,fy,42,floor);
-    if(f.incl)s+=T(175,fy+62,'inclinaison '+f.incl+'°','middle');
+    if(yes(f.incl))s+=T(175,fy+62,'incliné'+(f.incl_info?' : '+String(f.incl_info).slice(0,40):''),'middle');
     return s;}
 };
 /* --- Joints --- */
@@ -471,7 +471,7 @@ function sample(){return{example:true,
    {id:uid(),type:'rouleau',desig:'Rouleau porteur retour',qty:3,f:{l_tube:'600',l_axe:'640',d_tube:'89',d_axe:'20',garn:'Non',bitronc:'Non'},photos:[],comment:'Roulements bruyants, axe à méplats de 14 mm.'}
   ]};}
 function blank(prev){return{example:false,commercial:prev?.commercial||{nom:'',email:''},rdv:{client:'',date:today(),heure:nowTime(),contact:'',lieu:'',notes:''},items:[],started:false};}
-function migrate(st){(st?.items||[]).forEach(it=>{const f=it.f||{};if(f.guide==='Oui')f.guide='1';if(f.guide==='Non')f.guide='0';
+function migrate(st){(st?.items||[]).forEach(it=>{const f=it.f||{};if(it.type==='convoyeur'&&f.incl&&f.incl!=='Oui'&&f.incl!=='Non'){f.incl_info=f.incl+'°';f.incl='Oui'}if(f.guide==='Oui')f.guide='1';if(f.guide==='Non')f.guide='0';
   [['racc_type','r1_type'],['racc_type_autre','r1_type_autre'],['racc_fix','r1_fix'],['racc_fix_autre','r1_fix_autre']].forEach(([a,b])=>{if(f[a]&&!f[b]){f[b]=f[a];delete f[a]}});});return st}
 function load(){try{const s=localStorage.getItem(KEY);return s?migrate(JSON.parse(s)):null}catch(e){return null}}
 let saveWarned=false;
