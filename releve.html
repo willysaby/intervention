@@ -66,8 +66,9 @@ button{font:inherit;cursor:pointer}
 .rdv-head .client{font-family:var(--f-display);font-size:24px;font-weight:600;line-height:1.15;text-wrap:balance}
 .rdv-head .when{font-family:var(--f-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 /* Tuiles */
-.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
-@media (max-width:560px){.tiles{grid-template-columns:repeat(2,1fr)}.tiles .tile:last-child{grid-column:1/-1;flex-direction:row;justify-content:center;gap:12px}}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile.on{border-color:var(--accent);background:var(--accent-soft)}
+@media (max-width:560px){.tiles{grid-template-columns:repeat(2,1fr)}.tiles>.tile:last-child:nth-child(odd){grid-column:1/-1}}
 .tile{border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--ink);font-weight:600;font-size:14px}
 .tile svg{width:56px;height:34px;color:var(--accent)}
 .tile:hover{border-color:var(--accent)}
@@ -174,6 +175,7 @@ const DD = (x,ya,yb) => `<line x1="${x}" y1="${ya-22}" x2="${x}" y2="${ya}" clas
 const T = (x,y,s,anchor='start') => `<text x="${x}" y="${y}" text-anchor="${anchor}" class="tag">${esc(s)}</text>`;
 const yes = v => v === 'Oui';
 const lbl = (sp,f) => typeof sp.label==='function' ? sp.label(f) : sp.label;
+const expandSubs = (subs,f) => subs.flatMap(x=>x.kind==='dyn'?x.gen(f):[x]).filter(x=>!x.when||x.when(f));
 const subOpen = (sp,f) => sp.open ? sp.open(f[sp.k]) : f[sp.k]==='Oui';
 
 const GARN = {k:'garn',label:'Garnissage',kind:'yesno',sub:[
@@ -331,10 +333,113 @@ const TYPES = {
       return s;}
   }
 };
+TYPES.convoyeur={label:'Convoyeur',prefix:'C',vh:250,
+  photoHint:"Pense à prendre quelques photos de l'environnement.",
+  commentHint:"Liaison avec quoi ? Environnement, contraintes, accès…",
+  dims:[{k:'longueur',label:'Longueur',x:170,y:36},{k:'largeur',label:'Largeur',x:350,y:36},{k:'hauteur',label:'Hauteur',x:42,y:132}],
+  fields:[
+    {k:'incl',label:'Inclinaison',kind:'num',unit:'°'},
+    {k:'t_charge',label:'Température de la charge',kind:'num',unit:'°C'},
+    {k:'t_amb',label:'Température ambiante',kind:'num',unit:'°C'},
+    {k:'poids',label:'Poids de la charge',kind:'text',ph:'ex. 5 kg par pièce, 30 kg/m'},
+    {k:'vitesse',label:"Vitesse d'avance",kind:'text',ph:'ex. 10 m/min'},
+    {k:'nature',label:'Nature de la charge',kind:'text',ph:'ex. cartons, pâte, vrac…'},
+    {k:'accu',label:'Accumulation',kind:'yesno'},
+    {k:'devia',label:'Déviation',kind:'yesno'},
+    {k:'alim',label:'Milieu alimentaire',kind:'yesno'},
+    {k:'appuis',label:'Appuis',kind:'chips',options:['Pieds','Roulettes']},
+    {k:'elec',label:'Alimentation électrique',kind:'text',ph:'ex. 400 V tri, 230 V mono'}],
+  svg(f){let s=MK;const fy=70,floor=192,rl=f.appuis==='Roulettes',bot=rl?178:186;
+    // vue de côté
+    s+=`<rect x="70" y="${fy}" width="210" height="12" rx="6" class="part"/><circle cx="76" cy="${fy+6}" r="4" class="thin"/><circle cx="274" cy="${fy+6}" r="4" class="thin"/>`;
+    for(const x of [92,256])s+=`<rect x="${x-3}" y="${fy+12}" width="6" height="${bot-fy-12}" class="part2"/>`;
+    s+=L(95,150,253,150,'thin');
+    s+=`<rect x="260" y="${fy+13}" width="18" height="20" rx="2" class="part2"/>`+T(262,fy+46,'motoréducteur','middle');
+    s+=`<line x1="140" y1="${fy+24}" x2="210" y2="${fy+24}" class="opt" marker-end="url(#a)" style="stroke-width:2"/>`+T(175,fy+38,'sens d\'avance','middle');
+    // vue de face
+    s+=`<rect x="324" y="${fy}" width="52" height="12" class="part"/>`;
+    for(const x of [329,371])s+=`<rect x="${x-3}" y="${fy+12}" width="6" height="${bot-fy-12}" class="part2"/>`;
+    s+=L(329,150,371,150,'thin')+T(350,floor+14,'vue de face','middle');
+    // appuis
+    for(const x of [92,256,329,371]){ if(rl)s+=`<circle cx="${x}" cy="${bot+7}" r="6" class="part2"/>`; else s+=`<rect x="${x-7}" y="${bot}" width="14" height="4" class="part2"/>`;}
+    s+=L(40,floor,392,floor,'thin');
+    // cotes
+    s+=L(70,fy,70,28,'ext')+L(280,fy,280,28,'ext')+D(70,36,280,36);
+    s+=L(324,fy,324,28,'ext')+L(376,fy,376,28,'ext')+D(324,36,376,36);
+    s+=L(70,fy,30,fy,'ext')+D(42,fy,42,floor);
+    if(f.incl)s+=T(175,fy+62,'inclinaison '+f.incl+'°','middle');
+    return s;}
+};
+/* --- Joints --- */
+const holesOn = f => yes(f.trous);
+const nbHoles = f => Math.max(0,Math.min(36,parseInt(f.nb_trous)||0));
+const MAT_EP = [{k:'matiere',label:'Matière',kind:'text',ph:'ex. EPDM 70 Sh, NBR, silicone…'},{k:'epaisseur',label:'Épaisseur',kind:'num',unit:'mm'}];
+TYPES.jcirc={label:'Joint circulaire',prefix:'JC',vh:260,redraw:['nb_trous'],
+  dims:[{k:'d_ext',label:'Ø ext.',full:'Ø extérieur',x:170,y:238},{k:'d_int',label:'Ø int.',full:'Ø intérieur',x:170,y:130},
+        {k:'pcd',label:'Ø perçage',full:'Ø de perçage (entraxe des trous)',x:336,y:62,when:holesOn}],
+  fields:[...MAT_EP,{k:'trous',label:'Trous',kind:'yesno',sub:[
+    {k:'nb_trous',label:'Nombre de trous',kind:'num'},
+    {k:'d_trou',label:'Ø des trous',kind:'num',unit:'mm'},
+    {k:'trous_info',label:'Précision (répartition, décalage…)',kind:'text',ph:'ex. équirépartis, 1 trou sur l\'axe vertical'}]}],
+  svg(f){let s=MK;const cx=170,cy=118,re=96,ri=50,rp=73;
+    s+=`<path d="M${cx-re},${cy} a${re},${re} 0 1,0 ${2*re},0 a${re},${re} 0 1,0 ${-2*re},0 Z M${cx-ri},${cy} a${ri},${ri} 0 1,1 ${2*ri},0 a${ri},${ri} 0 1,1 ${-2*ri},0 Z" class="part" fill-rule="evenodd"/>`;
+    s+=L(cx-re-12,cy,cx+re+12,cy,'axis')+L(cx,cy-re-12,cx,cy+re+12,'axis');
+    if(holesOn(f)){s+=`<circle cx="${cx}" cy="${cy}" r="${rp}" class="axis"/>`;const n=nbHoles(f)||4;
+      for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;s+=`<circle cx="${(cx+rp*Math.cos(a)).toFixed(1)}" cy="${(cy+rp*Math.sin(a)).toFixed(1)}" r="7" class="part2"/>`}
+      const a=-Math.PI/4;s+=`<line x1="${cx}" y1="${cy}" x2="${(cx+rp*Math.cos(a)).toFixed(1)}" y2="${(cy+rp*Math.sin(a)).toFixed(1)}" class="dim" marker-end="url(#a)"/>`+L((cx+rp*Math.cos(a)).toFixed(1),(cy+rp*Math.sin(a)).toFixed(1),300,72,'ext');
+      s+=T(300,24,nbHoles(f)?nbHoles(f)+' trous':'trous','start');}
+    s+=D(cx-ri,cy+22,cx+ri,cy+22);
+    s+=L(cx-re,cy,cx-re,246,'ext')+L(cx+re,cy,cx+re,246,'ext')+D(cx-re,238,cx+re,238);
+    s+=T(318,180,'vue de face','middle');
+    return s;}
+};
+/* trous du joint rectangulaire : nombre par côté (angles compris) + écarts entre trous */
+const nSide=(f,k)=>Math.max(0,Math.min(20,parseInt(f[k])||0));
+const pitches=(f,pre,n)=>{const out=[];for(let i=1;i<n;i++)out.push(parseFloat(String(f[pre+'_'+i]||'').replace(',','.')));return out};
+const pitchSpecs=(pre,nk,side)=>({kind:'dyn',gen:f=>{const n=nSide(f,nk);const out=[];for(let i=1;i<n;i++)out.push({k:`${pre}_${i}`,label:`Écart ${pre==='pl'?'p':'q'}${i} (${side}, trou ${i} → ${i+1})`,kind:'num',unit:'mm',ph:i>1?'même valeur que le 1er écart':''});return out}});
+TYPES.jrect={label:'Joint rectangulaire',prefix:'JR',vh:258,redraw:['n_long','n_larg'],refields:['n_long','n_larg'],
+  dims:[{k:'l_ext',label:'L ext.',full:'Longueur extérieure',x:180,y:30},{k:'w_ext',label:'l ext.',full:'Largeur extérieure',x:350,y:125},
+        {k:'l_int',label:'L int.',full:'Longueur intérieure',x:165,y:104},{k:'w_int',label:'l int.',full:'Largeur intérieure',x:232,y:146}],
+  fields:[...MAT_EP,{k:'trous',label:'Trous',kind:'yesno',sub:[
+    {k:'d_trou',label:'Ø / taille des trous',kind:'text',ph:'ex. Ø6, M6'},
+    {k:'n_long',label:'Nombre de trous par longueur (angles compris)',kind:'num'},
+    pitchSpecs('pl','n_long','longueur'),
+    {k:'n_larg',label:'Nombre de trous par largeur (angles compris)',kind:'num'},
+    pitchSpecs('ql','n_larg','largeur'),
+    {k:'trous_info',label:'Précision',kind:'text',ph:'ex. côtés opposés identiques'}]}],
+  svg(f){let s=MK;const x0=60,x1=300,y0=50,y1=200,i0=100,i1=260,j0=85,j1=165;
+    s+=`<path d="M${x0},${y0} H${x1} V${y1} H${x0} Z M${i0},${j0} V${j1} H${i1} V${j0} Z" class="part" fill-rule="evenodd"/>`;
+    const mx0=(x0+i0)/2,mx1=(x1+i1)/2,my0=(y0+j0)/2,my1=(y1+j1)/2;
+    if(holesOn(f)){
+      const pos=(a,b2,n,ps)=>{if(n<2)return n===1?[(a+b2)/2]:[];const ok=ps.length&&ps.every(v=>v>0);const tot=ok?ps.reduce((x,y)=>x+y,0):n-1;let c=0;const r=[a];
+        for(let i=0;i<n-1;i++){c+=ok?ps[i]:1;r.push(a+(b2-a)*c/tot)}return r};
+      const nL=nSide(f,'n_long'),nW=nSide(f,'n_larg');const pL=pitches(f,'pl',nL),pW=pitches(f,'ql',nW);
+      const xs=pos(mx0,mx1,nL,pL),ys=pos(my0,my1,nW,pW);const seen=new Set();
+      s+=`<rect x="${mx0}" y="${my0}" width="${mx1-mx0}" height="${my1-my0}" class="axis"/>`;
+      const hole=(x,y)=>{const k=x.toFixed(0)+','+y.toFixed(0);if(seen.has(k))return;seen.add(k);s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" class="part2"/>`};
+      xs.forEach(x=>{hole(x,my0);hole(x,my1)});ys.forEach(y=>{hole(mx0,y);hole(mx1,y)});
+      // chaîne de cotes en bas (p1, p2…) et à gauche (q1, q2…)
+      xs.forEach(x=>s+=L(x,my1,x,234,'ext'));
+      for(let i=0;i<xs.length-1;i++){s+=D(xs[i],226,xs[i+1],226);const v=pL[i];s+=`<text x="${((xs[i]+xs[i+1])/2).toFixed(1)}" y="221" text-anchor="middle" class="tag" style="fill:var(--cote,#c2410c);font-weight:600">p${i+1}${v>0?' '+v:''}</text>`}
+      ys.forEach(y=>s+=L(mx0,y,22,y,'ext'));
+      for(let i=0;i<ys.length-1;i++){s+=D(30,ys[i],30,ys[i+1]);const v=pW[i];const ym=((ys[i]+ys[i+1])/2).toFixed(1);s+=`<text x="26" y="${ym}" text-anchor="end" dominant-baseline="middle" class="tag" style="fill:var(--cote,#c2410c);font-weight:600">q${i+1}${v>0?' '+v:''}</text>`}
+      const sum=a=>a.length&&a.every(v=>v>0)?a.reduce((x,y)=>x+y,0):0;
+      if(sum(pL))s+=T(180,246,'entraxe total '+(+sum(pL).toFixed(2))+' mm','middle');
+    }
+    s+=L(x0,y0,x0,22,'ext')+L(x1,y0,x1,22,'ext')+D(x0,30,x1,30);
+    s+=L(x1,y0,346,y0,'ext')+L(x1,y1,346,y1,'ext')+D(338,y0,338,y1);
+    s+=D(i0,104,i1,104)+D(218,j0,218,j1);
+    return s;}
+};
 TYPES.autre={label:'Autre',prefix:'A',vh:250,dims:[],fields:[],free:true};
-const ORDER=['bande','rouleau','tambour','tuyau','autre'];
+const ORDER=['bande','rouleau','tambour','tuyau','convoyeur','joints','autre'];
+let jointsOpen=false;
 const ICON_TUYAU=()=>`<svg viewBox="0 0 56 34" class="ico-tuyau"><g transform="translate(-6.7,-20.5) scale(0.3)"><rect x="80" y="104" width="74" height="42" class="part"/>${L(110,104,110,146,'thin')}${L(124,104,124,146,'thin')}${COUPLING(234,false)}${COUPLING(234,true)}</g></svg>`;
 const GLYPH={
+  joints:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2"><circle cx="28" cy="17" r="14"/><circle cx="28" cy="17" r="7"/><circle cx="28" cy="6.5" r="1.6"/><circle cx="28" cy="27.5" r="1.6"/><circle cx="17.5" cy="17" r="1.6"/><circle cx="38.5" cy="17" r="1.6"/></svg>',
+  jcirc:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2"><circle cx="28" cy="17" r="14"/><circle cx="28" cy="17" r="7"/><circle cx="28" cy="6.5" r="1.6"/><circle cx="28" cy="27.5" r="1.6"/><circle cx="17.5" cy="17" r="1.6"/><circle cx="38.5" cy="17" r="1.6"/></svg>',
+  jrect:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="4" width="40" height="26" rx="1"/><rect x="16" y="10" width="24" height="14"/><circle cx="12" cy="7.5" r="1.4"/><circle cx="44" cy="7.5" r="1.4"/><circle cx="12" cy="26.5" r="1.4"/><circle cx="44" cy="26.5" r="1.4"/></svg>',
+  convoyeur:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="7" width="48" height="7" rx="3.5"/><path d="M11,14 V27 M45,14 V27 M11,22 H45" stroke-width="1.8"/><circle cx="11" cy="29.5" r="2.5"/><circle cx="45" cy="29.5" r="2.5"/><path d="M20,3.5 H34 M31,1.5 L34,3.5 L31,5.5" stroke-width="1.5"/></svg>',
   autre:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="15" y="3" width="22" height="28" rx="2"/><path d="M20,11 h12 M20,17 h12 M20,23 h7" stroke-width="1.6"/><path d="M33,29 L45,10 L49,12.5 L37,31.5 L32.5,33 Z"/></svg>',
   get tuyau(){return ICON_TUYAU()},
   bande:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10,7 H46 L50,10.5 L46,14 L50,17.5 L46,21 L50,24.5 L46,28 H10 L6,24.5 L10,21 L6,17.5 L10,14 L6,10.5 Z"/><line x1="22" y1="7" x2="22" y2="28" stroke-width="1.4"/><line x1="34" y1="7" x2="34" y2="28" stroke-width="1.4"/></svg>',
@@ -405,7 +510,9 @@ function renderRdv(){
       <button class="btn ghost" data-act="edit-rdv">Modifier</button></div>
   </div>
   <h2>Ajouter un élément</h2>
-  <div class="tiles">${ORDER.map(t=>`<button class="tile" data-add="${t}">${GLYPH[t]}${TYPES[t].label}${t==='rouleau'?'<span class="plus" style="margin-top:-6px">libre</span>':''}<span class="plus">+ ajouter</span></button>`).join('')}</div>
+  <div class="tiles">${ORDER.map(t=>t==='joints'?`<button class="tile${jointsOpen?' on':''}" data-act="joints" aria-expanded="${jointsOpen}">${GLYPH.joints}Joints<span class="plus">${jointsOpen?'choisir ci-dessous':'2 types'}</span></button>`:`<button class="tile" data-add="${t}">${GLYPH[t]}${TYPES[t].label}${t==='rouleau'?'<span class="plus" style="margin-top:-6px">libre</span>':''}<span class="plus">+ ajouter</span></button>`).join('')}</div>
+  ${jointsOpen?`<div class="card stack"><div class="row" style="justify-content:space-between"><span class="lbl">Type de joint</span><button class="btn ghost" data-act="joints">Fermer</button></div>
+    <div class="tiles" style="grid-template-columns:1fr 1fr">${['jcirc','jrect'].map(t=>`<button class="tile" data-add="${t}">${GLYPH[t]}${t==='jcirc'?'Circulaire':'Rectangulaire / carré'}<span class="plus">+ ajouter</span></button>`).join('')}</div></div>`:''}
   <h2>Points relevés (${state.items.length})</h2>`;
   if(!state.items.length)h+=`<div class="empty">Aucun élément pour l'instant. Choisis une tuile ci-dessus pour commencer le relevé.</div>`;
   else h+=`<div class="items">${state.items.map(it=>{
@@ -433,7 +540,7 @@ function chipsHTML(sp,f,head){
 function fieldHTML(sp,f){
   if(sp.kind==='yesno'||sp.kind==='chips'){
     let h=`<div class="opt-block">${chipsHTML(sp,f,true)}`;
-    if(sp.sub&&subOpen(sp,f))h+=`<div class="sub">${sp.sub.filter(s=>!s.when||s.when(f)).map(s=>subHTML(s,f)).join('')}</div>`;
+    if(sp.sub&&subOpen(sp,f))h+=`<div class="sub">${expandSubs(sp.sub,f).map(s=>subHTML(s,f)).join('')}</div>`;
     return h+'</div>';
   }
   return `<div class="opt-block">${subHTML(sp,f)}</div>`;
@@ -478,14 +585,14 @@ function renderEdit(){
     </div>
   </div>
   <h2>Commentaire</h2>
-  <div class="field"><label for="e-comment" class="note" style="font-weight:500">Infos complémentaires : câble anti-fouet, problème de courbure, accès, état…</label><textarea id="e-comment">${esc(draft.comment)}</textarea></div>
+  <div class="field"><label for="e-comment" class="note" style="font-weight:500">${t.commentHint||'Infos complémentaires : câble anti-fouet, problème de courbure, accès, état…'}</label><textarea id="e-comment">${esc(draft.comment)}</textarea></div>
   <p class="err" id="e-err" hidden></p>
   ${isNew?'':`<button class="btn danger" data-act="del-item">Supprimer cet élément</button>`}`;
   $('app').innerHTML=h;
   bar(`<button class="btn" data-act="cancel">Annuler</button><button class="btn primary" data-act="save-item">Valider l'élément</button>`);
 }
 function photosHTML(){
-  if(!draft.photos.length)return `<p class="note" style="margin:0;grid-column:1/-1">Aucune photo. Chaque photo est numérotée avec le repère de l'élément.</p>`;
+  if(!draft.photos.length)return `<p class="note" style="margin:0;grid-column:1/-1">${TYPES[draft.type].photoHint?TYPES[draft.type].photoHint+' ':'Aucune photo. '}Chaque photo est numérotée avec le repère de l'élément.</p>`;
   return draft.photos.map((p,i)=>`<div class="photo"><div class="img"><img src="${p.data}" alt="Photo ${repOf(draft)}-${i+1}"><span class="pid">${repOf(draft)}-${i+1}</span><button class="del" data-phdel="${p.id}" aria-label="Supprimer la photo">×</button></div>
     <textarea data-phc="${p.id}" placeholder="Commentaire de la photo">${esc(p.comment)}</textarea></div>`).join('');
 }
@@ -493,7 +600,7 @@ function photosHTML(){
 /* --- Récapitulatif --- */
 function optLines(it){
   const out=[];const t=TYPES[it.type],f=it.f;
-  const walk=(specs,pre)=>specs.forEach(sp=>{if(sp.when&&!sp.when(f))return;const v=f[sp.k];if(!v)return;
+  const walk=(specs,pre)=>expandSubs(specs,f).forEach(sp=>{const v=f[sp.k];if(!v)return;
     let val=v==='Autre'&&f[sp.k+'_autre']?f[sp.k+'_autre']:v; if(sp.unit)val+=' '+sp.unit;
     const l=lbl(sp,f);out.push([pre?pre+' · '+l.charAt(0).toLowerCase()+l.slice(1):l,val]); if(sp.sub&&subOpen(sp,f))walk(sp.sub,l.replace(/ \(.*\)$/,''));});
   walk(t.fields,'');return out;
@@ -669,13 +776,20 @@ document.addEventListener('input',e=>{
   else if(view==='edit'){
     if(el.dataset.cl){const c=draft.cotes.find(c=>c.id===el.dataset.cl);if(c)c.label=el.value}
     else if(el.dataset.cv){const c=draft.cotes.find(c=>c.id===el.dataset.cv);if(c)c.val=el.value}
-    else if(el.dataset.f!==undefined)draft.f[el.dataset.f]=el.value.trim();
+    else if(el.dataset.f!==undefined){draft.f[el.dataset.f]=el.value.trim();const t=TYPES[draft.type];const m=el.dataset.f.match(/^(pl|ql)_(\d+)$/);
+      if(m){const f=draft.f,pre=m[1],i=+m[2];
+        if(i===1){for(let j=2;j<20;j++){const k=pre+'_'+j;const inp=document.getElementById('f-'+k);if(!inp)break;if(!f[k]||f[k+'_auto']){f[k]=f[pre+'_1'];if(f[k])f[k+'_auto']='1';else delete f[k+'_auto'];inp.value=f[k]||''}}}
+        else delete f[el.dataset.f+'_auto'];}
+      if(m||(t.redraw&&t.redraw.includes(el.dataset.f)))$('plan').querySelector('svg').innerHTML=t.svg(draft.f);}
     else if(el.id==='e-desig')draft.desig=el.value;
     else if(el.id==='e-comment')draft.comment=el.value;
     else if(el.dataset.phc){const p=draft.photos.find(p=>p.id===el.dataset.phc);if(p)p.comment=el.value}
   }
 });
 document.addEventListener('change',e=>{
+  if(view==='edit'&&draft&&e.target.dataset.f){const t=TYPES[draft.type];if(t.refields&&t.refields.includes(e.target.dataset.f)){
+    const f=draft.f;['pl','ql'].forEach(pre=>{const v=f[pre+'_1'];if(v)for(let j=2;j<20;j++){const k=pre+'_'+j;if(!f[k]){f[k]=v;f[k+'_auto']='1'}}});
+    $('fields').innerHTML=t.fields.map(sp=>fieldHTML(sp,f)).join('');$('plan').innerHTML=planHTML(draft,true);}}
   if(e.target.id==='ph-cam'||e.target.id==='ph-gal'){addPhotos([...e.target.files]);e.target.value=''}
 });
 document.addEventListener('click',e=>{
@@ -683,7 +797,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.chip){const k=b.dataset.chip,v=b.dataset.val;draft.f[k]=draft.f[k]===v?'':v;
     $('fields').innerHTML=TYPES[draft.type].fields.map(sp=>fieldHTML(sp,draft.f)).join('');
     $('plan').innerHTML=planHTML(draft,true);return}
-  if(b.dataset.add){draft={id:uid(),type:b.dataset.add,desig:'',qty:1,f:{},cotes:[],photos:[],comment:''};view='edit';render(true);return}
+  if(b.dataset.add){jointsOpen=false;draft={id:uid(),type:b.dataset.add,desig:'',qty:1,f:{},cotes:[],photos:[],comment:''};view='edit';render(true);return}
   if(b.dataset.open){openItem(state.items.find(i=>i.id===b.dataset.open));return}
   if(b.dataset.askdel){pendingDel=b.dataset.askdel;renderRdv();return}
   if(b.dataset.cdel){draft.cotes=draft.cotes.filter(c=>c.id!==b.dataset.cdel);$('cotes').innerHTML=cotesHTML();return}
@@ -698,6 +812,7 @@ document.addEventListener('click',e=>{
     case 'del-cancel':pendingDel=null;renderRdv();break;
     case 'del-confirm':{const it=state.items.find(i=>i.id===pendingDel);const rep=it?repOf(it):'';state.items=state.items.filter(i=>i.id!==pendingDel);pendingDel=null;save();renderRdv();toast(`Point ${rep} supprimé.`);break}
     case 'add-cote':draft.cotes.push({id:uid(),label:'',val:''});$('cotes').innerHTML=cotesHTML();$('cotes').querySelector('.cote-row:last-child input').focus();break;
+    case 'joints':jointsOpen=!jointsOpen;renderRdv();break;
     case 'qm':draft.qty=Math.max(1,draft.qty-1);$('e-qty').textContent=draft.qty;break;
     case 'qp':draft.qty++;$('e-qty').textContent=draft.qty;break;
     case 'cancel':view='rdv';draft=null;render(true);break;
