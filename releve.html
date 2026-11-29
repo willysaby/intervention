@@ -383,22 +383,27 @@ const nbHoles = f => Math.max(0,Math.min(36,parseInt(f.nb_trous)||0));
 const MAT_EP = [{k:'matiere',label:'Matière',kind:'text',ph:'ex. EPDM 70 Sh, NBR, silicone…'},{k:'epaisseur',label:'Épaisseur',kind:'num',unit:'mm'}];
 TYPES.jcirc={label:'Joint circulaire',prefix:'JC',vh:260,redraw:['nb_trous'],
   dims:[{k:'d_ext',label:'Ø ext.',full:'Ø extérieur',x:170,y:238},{k:'d_int',label:'Ø int.',full:'Ø intérieur',x:170,y:130},
-        {k:'pcd',label:'Ø perçage',full:'Ø de perçage (entraxe des trous)',x:336,y:62,when:holesOn}],
+        {k:'d_trou',label:'Ø perçage',full:'Ø de perçage des trous',x:340,y:52,when:holesOn},{k:'pcd',label:'Ø position',full:'Ø de position des trous',x:340,y:128,when:holesOn}],
   fields:[...MAT_EP,{k:'trous',label:'Trous',kind:'yesno',sub:[
     {k:'nb_trous',label:'Nombre de trous',kind:'num'},
-    {k:'d_trou',label:'Ø des trous',kind:'num',unit:'mm'},
-    {k:'pcd',label:'Ø de perçage (diamètre sur lequel sont les trous)',kind:'num',unit:'mm'},
+    {k:'d_trou',label:'Ø de perçage (diamètre des trous)',kind:'num',unit:'mm'},
+    {k:'pcd',label:'Ø de position (cercle sur lequel sont les trous)',kind:'num',unit:'mm'},
     {k:'trous_info',label:'Précision (répartition, décalage…)',kind:'text',ph:'ex. équirépartis, 1 trou sur l\'axe vertical'}]}],
   svg(f){let s=MK;const cx=170,cy=118,re=96,ri=50,rp=73;
     s+=`<path d="M${cx-re},${cy} a${re},${re} 0 1,0 ${2*re},0 a${re},${re} 0 1,0 ${-2*re},0 Z M${cx-ri},${cy} a${ri},${ri} 0 1,1 ${2*ri},0 a${ri},${ri} 0 1,1 ${-2*ri},0 Z" class="part" fill-rule="evenodd"/>`;
     s+=L(cx-re-12,cy,cx+re+12,cy,'axis')+L(cx,cy-re-12,cx,cy+re+12,'axis');
-    if(holesOn(f)){s+=`<circle cx="${cx}" cy="${cy}" r="${rp}" class="axis"/>`;const n=nbHoles(f)||4;
+    if(holesOn(f)){s+=`<circle cx="${cx}" cy="${cy}" r="${rp}" class="ext" stroke-dasharray="6 4" style="fill:none;stroke-width:1.3;opacity:1"/>`;const n=nbHoles(f)||4;
       for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;s+=`<circle cx="${(cx+rp*Math.cos(a)).toFixed(1)}" cy="${(cy+rp*Math.sin(a)).toFixed(1)}" r="7" class="part2"/>`}
-      const a=-Math.PI/4;s+=`<line x1="${cx}" y1="${cy}" x2="${(cx+rp*Math.cos(a)).toFixed(1)}" y2="${(cy+rp*Math.sin(a)).toFixed(1)}" class="dim" marker-end="url(#a)"/>`+L((cx+rp*Math.cos(a)).toFixed(1),(cy+rp*Math.sin(a)).toFixed(1),300,72,'ext');
+      // repères : Ø perçage -> un trou, Ø position -> cercle pointillé
+      const step=2*Math.PI/n,ah=-Math.PI/2+(n>1?step:0),hx=cx+rp*Math.cos(ah),hy=cy+rp*Math.sin(ah);
+      const bx=340,by=58,dx=hx-bx,dy=hy-by,dl=Math.hypot(dx,dy)||1;
+      s+=`<line x1="${bx}" y1="${by}" x2="${(hx-dx/dl*8).toFixed(1)}" y2="${(hy-dy/dl*8).toFixed(1)}" class="dim" marker-end="url(#a)"/>`;
+      const ac=ah+step/2,px=cx+rp*Math.cos(ac),py=cy+rp*Math.sin(ac);
+      s+=`<line x1="340" y1="134" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" class="dim" marker-end="url(#a)"/>`;
       s+=T(300,24,nbHoles(f)?nbHoles(f)+' trous':'trous','start');}
     s+=D(cx-ri,cy+22,cx+ri,cy+22);
     s+=L(cx-re,cy,cx-re,246,'ext')+L(cx+re,cy,cx+re,246,'ext')+D(cx-re,238,cx+re,238);
-    s+=T(318,180,'vue de face','middle');
+    s+=T(338,236,'vue de face','middle');
     return s;}
 };
 /* trous du joint rectangulaire : nombre par côté (angles compris) + écarts entre trous */
