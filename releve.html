@@ -87,6 +87,7 @@ button{font:inherit;cursor:pointer}
 .trash{border:1px solid var(--line);background:var(--surface);color:var(--danger);border-radius:var(--r);width:48px;display:grid;place-items:center}
 .alert{border:1.5px solid var(--danger);background:var(--surface);border-radius:var(--r);padding:12px 14px;display:flex;flex-direction:column;gap:10px;font-size:14px}
 .alert p{margin:0}.alert .row{justify-content:flex-end}
+.sub-dyn{display:flex;flex-direction:column;gap:10px}.sub-dyn:empty{display:none}
 .cote-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center}
 .item{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;text-align:left;width:100%;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:12px;color:var(--ink)}
 .rep{font-family:var(--f-mono);font-weight:600;font-size:13px;background:var(--cote-soft);color:var(--cote);border-radius:6px;padding:4px 7px;min-width:42px;text-align:center}
@@ -386,6 +387,7 @@ TYPES.jcirc={label:'Joint circulaire',prefix:'JC',vh:260,redraw:['nb_trous'],
   fields:[...MAT_EP,{k:'trous',label:'Trous',kind:'yesno',sub:[
     {k:'nb_trous',label:'Nombre de trous',kind:'num'},
     {k:'d_trou',label:'Ø des trous',kind:'num',unit:'mm'},
+    {k:'pcd',label:'Ø de perçage (diamètre sur lequel sont les trous)',kind:'num',unit:'mm'},
     {k:'trous_info',label:'Précision (répartition, décalage…)',kind:'text',ph:'ex. équirépartis, 1 trou sur l\'axe vertical'}]}],
   svg(f){let s=MK;const cx=170,cy=118,re=96,ri=50,rp=73;
     s+=`<path d="M${cx-re},${cy} a${re},${re} 0 1,0 ${2*re},0 a${re},${re} 0 1,0 ${-2*re},0 Z M${cx-ri},${cy} a${ri},${ri} 0 1,1 ${2*ri},0 a${ri},${ri} 0 1,1 ${-2*ri},0 Z" class="part" fill-rule="evenodd"/>`;
@@ -402,16 +404,16 @@ TYPES.jcirc={label:'Joint circulaire',prefix:'JC',vh:260,redraw:['nb_trous'],
 /* trous du joint rectangulaire : nombre par côté (angles compris) + écarts entre trous */
 const nSide=(f,k)=>Math.max(0,Math.min(20,parseInt(f[k])||0));
 const pitches=(f,pre,n)=>{const out=[];for(let i=1;i<n;i++)out.push(parseFloat(String(f[pre+'_'+i]||'').replace(',','.')));return out};
-const pitchSpecs=(pre,nk,side)=>({kind:'dyn',gen:f=>{const n=nSide(f,nk);const out=[];for(let i=1;i<n;i++)out.push({k:`${pre}_${i}`,label:`Écart ${pre==='pl'?'p':'q'}${i} (${side}, trou ${i} → ${i+1})`,kind:'num',unit:'mm',ph:i>1?'même valeur que le 1er écart':''});return out}});
+const pitchSpecs=(pre,nk,side)=>({kind:'dyn',id:pre,nk,gen:f=>{const n=nSide(f,nk);const out=[];for(let i=1;i<n;i++)out.push({k:`${pre}_${i}`,label:`Écart ${pre==='pl'?'p':'q'}${i} (${side}, trou ${i} → ${i+1})`,kind:'num',unit:'mm',ph:i>1?'même valeur que le 1er écart':''});return out}});
 TYPES.jrect={label:'Joint rectangulaire',prefix:'JR',vh:258,redraw:['n_long','n_larg'],refields:['n_long','n_larg'],
   dims:[{k:'l_ext',label:'L ext.',full:'Longueur extérieure',x:180,y:30},{k:'w_ext',label:'l ext.',full:'Largeur extérieure',x:350,y:125},
         {k:'l_int',label:'L int.',full:'Longueur intérieure',x:165,y:104},{k:'w_int',label:'l int.',full:'Largeur intérieure',x:232,y:146}],
   fields:[...MAT_EP,{k:'trous',label:'Trous',kind:'yesno',sub:[
     {k:'d_trou',label:'Ø / taille des trous',kind:'text',ph:'ex. Ø6, M6'},
-    {k:'n_long',label:'Nombre de trous par longueur (angles compris)',kind:'num'},
-    pitchSpecs('pl','n_long','longueur'),
-    {k:'n_larg',label:'Nombre de trous par largeur (angles compris)',kind:'num'},
-    pitchSpecs('ql','n_larg','largeur'),
+    {k:'n_long',label:'Trous sur chaque côté horizontal (longueur, angles compris)',kind:'num',ph:'ex. 6'},
+    {k:'n_larg',label:'Trous sur chaque côté vertical (largeur, angles compris)',kind:'num',ph:'ex. 4'},
+    pitchSpecs('pl','n_long','côté horizontal'),
+    pitchSpecs('ql','n_larg','côté vertical'),
     {k:'trous_info',label:'Précision',kind:'text',ph:'ex. côtés opposés identiques'}]}],
   svg(f){let s=MK;const x0=60,x1=300,y0=50,y1=200,i0=100,i1=260,j0=85,j1=165;
     s+=`<path d="M${x0},${y0} H${x1} V${y1} H${x0} Z M${i0},${j0} V${j1} H${i1} V${j0} Z" class="part" fill-rule="evenodd"/>`;
@@ -550,7 +552,7 @@ function chipsHTML(sp,f,head){
 function fieldHTML(sp,f){
   if(sp.kind==='yesno'||sp.kind==='chips'){
     let h=`<div class="opt-block">${chipsHTML(sp,f,true)}`;
-    if(sp.sub&&subOpen(sp,f))h+=`<div class="sub">${expandSubs(sp.sub,f).map(s=>subHTML(s,f)).join('')}</div>`;
+    if(sp.sub&&subOpen(sp,f))h+=`<div class="sub">${sp.sub.filter(x=>!x.when||x.when(f)).map(x=>x.kind==='dyn'?`<div class="sub-dyn" id="dyn-${x.id}">${x.gen(f).map(y=>subHTML(y,f)).join('')}</div>`:subHTML(x,f)).join('')}</div>`;
     return h+'</div>';
   }
   return `<div class="opt-block">${subHTML(sp,f)}</div>`;
@@ -611,7 +613,8 @@ function photosHTML(){
 /* --- Récapitulatif --- */
 function optLines(it){
   const out=[];const t=TYPES[it.type],f=it.f;
-  const walk=(specs,pre)=>expandSubs(specs,f).forEach(sp=>{const v=f[sp.k];if(!v)return;
+  const dk=new Set((t.dims||[]).map(d=>d.k));
+  const walk=(specs,pre)=>expandSubs(specs,f).forEach(sp=>{if(dk.has(sp.k))return;const v=f[sp.k];if(!v)return;
     let val=v==='Autre'&&f[sp.k+'_autre']?f[sp.k+'_autre']:v; if(sp.unit)val+=' '+sp.unit;
     const l=lbl(sp,f);out.push([pre?pre+' · '+l.charAt(0).toLowerCase()+l.slice(1):l,val]); if(sp.sub&&subOpen(sp,f))walk(sp.sub,l.replace(/ \(.*\)$/,''));});
   walk(t.fields,'');return out;
@@ -787,10 +790,13 @@ document.addEventListener('input',e=>{
   else if(view==='edit'){
     if(el.dataset.cl){const c=draft.cotes.find(c=>c.id===el.dataset.cl);if(c)c.label=el.value}
     else if(el.dataset.cv){const c=draft.cotes.find(c=>c.id===el.dataset.cv);if(c)c.val=el.value}
-    else if(el.dataset.f!==undefined){draft.f[el.dataset.f]=el.value.trim();const t=TYPES[draft.type];const m=el.dataset.f.match(/^(pl|ql)_(\d+)$/);
+    else if(el.dataset.f!==undefined){draft.f[el.dataset.f]=el.value.trim();document.querySelectorAll(`[data-f="${el.dataset.f}"]`).forEach(o=>{if(o!==el)o.value=el.value});const t=TYPES[draft.type];const m=el.dataset.f.match(/^(pl|ql)_(\d+)$/);
       if(m){const f=draft.f,pre=m[1],i=+m[2];
         if(i===1){for(let j=2;j<20;j++){const k=pre+'_'+j;const inp=document.getElementById('f-'+k);if(!inp)break;if(!f[k]||f[k+'_auto']){f[k]=f[pre+'_1'];if(f[k])f[k+'_auto']='1';else delete f[k+'_auto'];inp.value=f[k]||''}}}
         else delete f[el.dataset.f+'_auto'];}
+      const dynPre={n_long:'pl',n_larg:'ql'}[el.dataset.f];
+      if(dynPre&&t.fields){const f=draft.f,v=f[dynPre+'_1'];if(v)for(let j=2;j<20;j++){const k=dynPre+'_'+j;if(!f[k]){f[k]=v;f[k+'_auto']='1'}}
+        const box=document.getElementById('dyn-'+dynPre);const spec=t.fields.flatMap(x=>x.sub||[]).find(x=>x.kind==='dyn'&&x.id===dynPre);if(box&&spec)box.innerHTML=spec.gen(f).map(y=>subHTML(y,f)).join('');}
       if(m||(t.redraw&&t.redraw.includes(el.dataset.f)))$('plan').querySelector('svg').innerHTML=t.svg(draft.f);}
     else if(el.id==='e-desig')draft.desig=el.value;
     else if(el.id==='e-comment')draft.comment=el.value;
@@ -798,9 +804,7 @@ document.addEventListener('input',e=>{
   }
 });
 document.addEventListener('change',e=>{
-  if(view==='edit'&&draft&&e.target.dataset.f){const t=TYPES[draft.type];if(t.refields&&t.refields.includes(e.target.dataset.f)){
-    const f=draft.f;['pl','ql'].forEach(pre=>{const v=f[pre+'_1'];if(v)for(let j=2;j<20;j++){const k=pre+'_'+j;if(!f[k]){f[k]=v;f[k+'_auto']='1'}}});
-    $('fields').innerHTML=t.fields.map(sp=>fieldHTML(sp,f)).join('');$('plan').innerHTML=planHTML(draft,true);}}
+
   if(e.target.id==='ph-cam'||e.target.id==='ph-gal'){addPhotos([...e.target.files]);e.target.value=''}
 });
 document.addEventListener('click',e=>{
