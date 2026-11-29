@@ -441,7 +441,7 @@ TYPES.jautre={label:'Joint autre forme',prefix:'JA',vh:250,dims:[],fields:[...MA
   photoHint:'Prends en photo le plan ou le joint (pose-le sur une feuille avec un mètre à côté).'};
 TYPES.autre={label:'Autre',prefix:'A',vh:250,dims:[],fields:[],free:true};
 const ORDER=['bande','rouleau','tambour','tuyau','convoyeur','joints','autre'];
-let jointsOpen=false;
+let jointsOpen=false, rdvDel=false;
 const ICON_TUYAU=()=>`<svg viewBox="0 0 56 34" class="ico-tuyau"><g transform="translate(-6.7,-20.5) scale(0.3)"><rect x="80" y="104" width="74" height="42" class="part"/>${L(110,104,110,146,'thin')}${L(124,104,124,146,'thin')}${COUPLING(234,false)}${COUPLING(234,true)}</g></svg>`;
 const GLYPH={
   jautre:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10,6 H34 L46,14 V28 H22 L10,20 Z"/><path d="M20,13 H32 L37,17 V22 H25 L20,19 Z"/><circle cx="15" cy="12" r="1.5"/><circle cx="41" cy="23" r="1.5"/></svg>',
@@ -486,7 +486,7 @@ function fmtDate(d){if(!d)return'';const[y,m,j]=d.split('-');return`${j}/${m}/${
 /* ============ Rendu ============ */
 const $=id=>document.getElementById(id);
 function render(scroll){
-  armed=null; if(view!=='rdv')pendingDel=null;
+  armed=null; if(view!=='rdv'){pendingDel=null;rdvDel=false}
   if(view==='rdv')renderRdv();else if(view==='edit')renderEdit();else renderRecap();
   if(scroll)window.scrollTo(0,0);
 }
@@ -508,6 +508,7 @@ function renderRdv(){
       <div class="field"><label for="r-lieu">Site / ligne</label><input type="text" id="r-lieu" data-r="lieu" value="${esc(r.lieu)}" placeholder="Atelier, convoyeur, adresse…"></div>
       <p class="err" id="rdv-err" hidden>Saisis le nom du client pour créer le rendez-vous.</p>
     </div>`;
+    if(r.client||state.items.length)h+=rdvDel?`${rdvDel?`<div class="alert" role="alertdialog" aria-label="Confirmer la suppression du rendez-vous"><p><b>Supprimer le rendez-vous${r.client?' '+esc(r.client):''} ?</b><br>${state.items.length?(state.items.length>1?`Ses ${state.items.length} points relevés`:'Son point relevé')+', les photos et les notes seront effacés. ':''}Cette action est définitive.</p><div class="row"><button class="btn" data-act="rdvdel-cancel">Annuler</button><button class="btn danger armed" data-act="rdvdel-confirm">Supprimer</button></div></div>`:''}`:`<button class="btn danger" data-act="rdvdel">Supprimer ce rendez-vous</button>`;
     $('app').innerHTML=h;
     bar(`<button class="btn primary" data-act="create">Créer le rendez-vous</button>`);
     return;
@@ -516,7 +517,8 @@ function renderRdv(){
     <div class="row" style="justify-content:space-between;align-items:flex-start">
       <div class="rdv-head"><span class="client">${esc(r.client)}</span><span class="when">${fmtDate(r.date)} · ${esc(r.heure)}</span>
       ${r.contact||r.lieu?`<span class="note">${esc([r.contact,r.lieu].filter(Boolean).join(' · '))}</span>`:''}</div>
-      <button class="btn ghost" data-act="edit-rdv">Modifier</button></div>
+      <div class="row" style="gap:4px"><button class="btn ghost" data-act="edit-rdv">Modifier</button>${state.example?'':`<button class="btn ghost danger" data-act="rdvdel" aria-label="Supprimer le rendez-vous">Supprimer</button>`}</div></div>
+    ${rdvDel?`<div class="alert" role="alertdialog" aria-label="Confirmer la suppression du rendez-vous"><p><b>Supprimer le rendez-vous${r.client?' '+esc(r.client):''} ?</b><br>${state.items.length?(state.items.length>1?`Ses ${state.items.length} points relevés`:'Son point relevé')+', les photos et les notes seront effacés. ':''}Cette action est définitive.</p><div class="row"><button class="btn" data-act="rdvdel-cancel">Annuler</button><button class="btn danger armed" data-act="rdvdel-confirm">Supprimer</button></div></div>`:''}
   </div>
   <h2>Ajouter un élément</h2>
   <div class="tiles">${ORDER.map(t=>t==='joints'?`<button class="tile${jointsOpen?' on':''}" data-act="joints" aria-expanded="${jointsOpen}">${GLYPH.joints}Joints<span class="plus">3 types</span></button>`:`<button class="tile" data-add="${t}">${GLYPH[t]}${TYPES[t].label}${t==='rouleau'?'<span class="plus" style="margin-top:-6px">libre</span>':''}<span class="plus">+ ajouter</span></button>`).join('')}</div>
@@ -533,7 +535,6 @@ function renderRdv(){
       const alert=pendingDel===it.id?`<div class="alert" role="alertdialog" aria-label="Confirmer la suppression"><p><b>Supprimer le point ${repOf(it)} – ${esc(it.desig||t.label)} ?</b><br>Ses cotes, ses photos et son commentaire seront effacés. Cette action est définitive.</p><div class="row"><button class="btn" data-act="del-cancel">Annuler</button><button class="btn danger armed" data-act="del-confirm">Supprimer</button></div></div>`:'';
       return row+alert;}).join('')}</div>`;
   h+=`<div class="field"><label for="r-notes">Notes générales du rendez-vous</label><textarea id="r-notes" data-r="notes" placeholder="Délais, contexte, suite à donner…">${esc(r.notes)}</textarea></div>`;
-  if(!state.example)h+=`<button class="btn danger" data-act="new">Nouveau rendez-vous</button>`;
   $('app').innerHTML=h;
   bar(`<button class="btn primary" data-act="recap" ${state.items.length?'':'disabled'}>Valider le rendez-vous</button>`);
 }
@@ -815,6 +816,9 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act;if(!a)return;
   switch(a){
     case 'create':{if(!state.rdv.client.trim()){$('rdv-err').hidden=false;$('r-client').focus();return}state.started=true;save();render(true);break}
+    case 'rdvdel':rdvDel=true;renderRdv();break;
+    case 'rdvdel-cancel':rdvDel=false;renderRdv();break;
+    case 'rdvdel-confirm':rdvDel=false;state=blank(state);save();view='rdv';render(true);toast('Rendez-vous supprimé.');break;
     case 'edit-rdv':state.started=false;state.example=false;render(true);break;
     case 'new':
       if(armed!=='new'&&state.items.length&&!state.example){armed='new';b.textContent='Confirmer : effacer ce rendez-vous';b.classList.add('danger','armed');return}
