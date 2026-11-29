@@ -405,15 +405,15 @@ TYPES.jcirc={label:'Joint circulaire',prefix:'JC',vh:260,redraw:['nb_trous'],
 const nSide=(f,k)=>Math.max(0,Math.min(20,parseInt(f[k])||0));
 const pitches=(f,pre,n)=>{const out=[];for(let i=1;i<n;i++)out.push(parseFloat(String(f[pre+'_'+i]||'').replace(',','.')));return out};
 const pitchSpecs=(pre,nk,side)=>({kind:'dyn',id:pre,nk,gen:f=>{const n=nSide(f,nk);const out=[];for(let i=1;i<n;i++)out.push({k:`${pre}_${i}`,label:`Écart ${pre==='pl'?'p':'q'}${i} (${side}, trou ${i} → ${i+1})`,kind:'num',unit:'mm',ph:i>1?'même valeur que le 1er écart':''});return out}});
-TYPES.jrect={label:'Joint rectangulaire',prefix:'JR',vh:258,redraw:['n_long','n_larg'],refields:['n_long','n_larg'],
+TYPES.jrect={label:'Joint rectangulaire',prefix:'JR',vh:258,redraw:['n_long','n_larg','e_h','e_v'],
   dims:[{k:'l_ext',label:'L ext.',full:'Longueur extérieure',x:180,y:30},{k:'w_ext',label:'l ext.',full:'Largeur extérieure',x:350,y:125},
         {k:'l_int',label:'L int.',full:'Longueur intérieure',x:165,y:104},{k:'w_int',label:'l int.',full:'Largeur intérieure',x:232,y:146}],
   fields:[...MAT_EP,{k:'trous',label:'Trous',kind:'yesno',sub:[
-    {k:'d_trou',label:'Ø / taille des trous',kind:'text',ph:'ex. Ø6, M6'},
+    {k:'d_trou',label:'Ø des trous',kind:'num',unit:'mm'},
     {k:'n_long',label:'Trous sur chaque côté horizontal (longueur, angles compris)',kind:'num',ph:'ex. 6'},
     {k:'n_larg',label:'Trous sur chaque côté vertical (largeur, angles compris)',kind:'num',ph:'ex. 4'},
-    pitchSpecs('pl','n_long','côté horizontal'),
-    pitchSpecs('ql','n_larg','côté vertical'),
+    {k:'e_h',label:'Écartement entre trous à l\'horizontale',kind:'num',unit:'mm'},
+    {k:'e_v',label:'Écartement entre trous à la verticale',kind:'num',unit:'mm'},
     {k:'trous_info',label:'Précision',kind:'text',ph:'ex. côtés opposés identiques'}]}],
   svg(f){let s=MK;const x0=60,x1=300,y0=50,y1=200,i0=100,i1=260,j0=85,j1=165;
     s+=`<path d="M${x0},${y0} H${x1} V${y1} H${x0} Z M${i0},${j0} V${j1} H${i1} V${j0} Z" class="part" fill-rule="evenodd"/>`;
@@ -421,16 +421,16 @@ TYPES.jrect={label:'Joint rectangulaire',prefix:'JR',vh:258,redraw:['n_long','n_
     if(holesOn(f)){
       const pos=(a,b2,n,ps)=>{if(n<2)return n===1?[(a+b2)/2]:[];const ok=ps.length&&ps.every(v=>v>0);const tot=ok?ps.reduce((x,y)=>x+y,0):n-1;let c=0;const r=[a];
         for(let i=0;i<n-1;i++){c+=ok?ps[i]:1;r.push(a+(b2-a)*c/tot)}return r};
-      const nL=nSide(f,'n_long'),nW=nSide(f,'n_larg');const pL=pitches(f,'pl',nL),pW=pitches(f,'ql',nW);
+      const nL=nSide(f,'n_long'),nW=nSide(f,'n_larg');const num=v=>parseFloat(String(v||'').replace(',','.'));const pL=Array(Math.max(0,nL-1)).fill(num(f.e_h)),pW=Array(Math.max(0,nW-1)).fill(num(f.e_v));
       const xs=pos(mx0,mx1,nL,pL),ys=pos(my0,my1,nW,pW);const seen=new Set();
       s+=`<rect x="${mx0}" y="${my0}" width="${mx1-mx0}" height="${my1-my0}" class="axis"/>`;
       const hole=(x,y)=>{const k=x.toFixed(0)+','+y.toFixed(0);if(seen.has(k))return;seen.add(k);s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5.5" class="part2"/>`};
       xs.forEach(x=>{hole(x,my0);hole(x,my1)});ys.forEach(y=>{hole(mx0,y);hole(mx1,y)});
       // chaîne de cotes en bas (p1, p2…) et à gauche (q1, q2…)
       xs.forEach(x=>s+=L(x,my1,x,234,'ext'));
-      for(let i=0;i<xs.length-1;i++){s+=D(xs[i],226,xs[i+1],226);const v=pL[i];s+=`<text x="${((xs[i]+xs[i+1])/2).toFixed(1)}" y="221" text-anchor="middle" class="tag" style="fill:var(--cote,#c2410c);font-weight:600">p${i+1}${v>0?' '+v:''}</text>`}
+      for(let i=0;i<xs.length-1;i++){s+=D(xs[i],226,xs[i+1],226);if(i===0){const v=pL[0];s+=`<text x="${((xs[0]+xs[1])/2).toFixed(1)}" y="221" text-anchor="middle" class="tag" style="fill:var(--cote,#c2410c);font-weight:600">${v>0?v:'écart'}</text>`}}
       ys.forEach(y=>s+=L(mx0,y,22,y,'ext'));
-      for(let i=0;i<ys.length-1;i++){s+=D(30,ys[i],30,ys[i+1]);const v=pW[i];const ym=((ys[i]+ys[i+1])/2).toFixed(1);s+=`<text x="26" y="${ym}" text-anchor="end" dominant-baseline="middle" class="tag" style="fill:var(--cote,#c2410c);font-weight:600">q${i+1}${v>0?' '+v:''}</text>`}
+      for(let i=0;i<ys.length-1;i++){s+=D(30,ys[i],30,ys[i+1]);if(i===0){const v=pW[0];const ym=((ys[0]+ys[1])/2).toFixed(1);s+=`<text x="26" y="${ym}" text-anchor="end" dominant-baseline="middle" class="tag" style="fill:var(--cote,#c2410c);font-weight:600">${v>0?v:'écart'}</text>`}}
       const sum=a=>a.length&&a.every(v=>v>0)?a.reduce((x,y)=>x+y,0):0;
       if(sum(pL))s+=T(180,246,'entraxe total '+(+sum(pL).toFixed(2))+' mm','middle');
     }
