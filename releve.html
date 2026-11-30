@@ -54,6 +54,7 @@
 #rel .btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:10px 14px;min-height:44px;font-weight:600}
 #rel .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 #rel .btn.danger{color:var(--danger)}
+#rel .btn.jaune{background:#ffd43b;border-color:#e0b100;color:#3d2e00;font-weight:700}
 #rel .btn.danger.armed{background:var(--danger);border-color:var(--danger);color:var(--surface)}
 #rel .btn.ghost{border-color:transparent;background:transparent}
 #rel .icon-btn{border:0;background:transparent;color:var(--ink);width:40px;height:40px;border-radius:8px;display:grid;place-items:center}
@@ -693,9 +694,9 @@ function renderRdv(){
       const alert=pendingDel===it.id?`<div class="alert" role="alertdialog" aria-label="Confirmer la suppression"><p><b>Supprimer le point ${repOf(it)} – ${esc(it.desig||t.label)} ?</b><br>Ses cotes, ses photos et son commentaire seront effacés. Cette action est définitive.</p><div class="row"><button class="btn" data-act="del-cancel">Annuler</button><button class="btn danger armed" data-act="del-confirm">Supprimer</button></div></div>`:'';
       return row+alert;}).join('')}</div>`;
   h+=`<div class="field"><label for="r-notes">Notes générales du rendez-vous</label><textarea id="r-notes" data-r="notes" placeholder="Délais, contexte, suite à donner…">${esc(r.notes)}</textarea></div>`;
-  h+=`<button class="btn" data-act="park">Mettre ce rendez-vous en attente et en commencer un autre</button>`+attHTML();
+  h+=`<button class="btn jaune" data-act="park">Mettre ce rendez-vous en attente et en commencer un autre</button>`+attHTML();
   $('app').innerHTML=h;
-  bar(`<button class="btn primary" data-act="recap" ${state.items.length?'':'disabled'}>Valider le rendez-vous</button>`);
+  bar(`<button class="btn primary" data-act="recap" ${state.items.length?'':'disabled'}>Envoyer le rapport de visite</button>`);
 }
 
 /* --- Saisie d'un élément --- */
