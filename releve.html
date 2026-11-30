@@ -780,7 +780,7 @@ function renderRecap(){
   setTop(`<button class="icon-btn" data-act="back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Récapitulatif<span class="hsub">${esc(state.rdv.client)}</span></h1>`);
   let h=`<div class="card stack"><div class="lbl">Envoi du compte rendu</div>
     ${PROFIL.email?`<p class="note" style="margin:0">Le rapport PDF et les photos seront envoyés à <b class="mailto">${esc(PROFIL.email)}</b> depuis info@novafit.fr.</p>`
-      :`<p class="err" style="margin:0">Aucune boîte email n'est enregistrée pour ton compte : demande à un administrateur de la renseigner (Maintenance &gt; Utilisateurs). Tu peux déjà voir le PDF.</p>`}</div>
+      :`<p class="err" style="margin:0">${PROFIL.nom?`Aucune boîte email n'est enregistrée pour ton compte : renseigne-la dans Maintenance &gt; Utilisateurs.`:`Tu es connecté avec un code commun, sans compte personnel : déconnecte-toi (accueil) et reconnecte-toi avec ton code personnel, qui a une boîte email.`} Tu peux déjà voir le PDF.</p>`}</div>
     <div id="recap">${recapBody()}</div>`;
   $('app').innerHTML=h;
   bar(`<button class="btn" data-act="pdf">Voir le PDF</button><button class="btn primary" data-act="send" ${PROFIL.email?'':'disabled'}>Envoyer le compte rendu</button>`);
