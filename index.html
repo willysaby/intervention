@@ -121,6 +121,10 @@
       <div class="grille" id="indicateurs"></div>
       <div class="grille" id="modules_inter"></div>
     </section>
+    <section class="section" id="secComm" hidden>
+      <h2>Commercial</h2>
+      <a class="gros" id="btnComm" href="releve.html"><div class="pic" id="icComm"></div><div class="tx"><b>Relevé commercial</b><span>Rendez-vous client : relevés, photos, compte rendu par mail</span></div><span class="fl" id="flComm"></span></a>
+    </section>
     <section class="section" id="secNc" hidden>
       <h2>Non-conformités</h2>
       <div class="grille" id="gridNc"></div>
@@ -287,6 +291,9 @@ function dessiner() {
   document.getElementById('flJonc').innerHTML = Shell.svg('chevron', 24);
   document.getElementById('icInter').innerHTML = Shell.svg('wrench', 30);
   document.getElementById('indicateurs').hidden = !peut('intervention');
+  document.getElementById('secComm').hidden = !peut('commercial');
+  document.getElementById('icComm').innerHTML = Shell.svg('clipboard', 30);
+  document.getElementById('flComm').innerHTML = Shell.svg('chevron', 24);
   document.getElementById('secNc').hidden = !peut('nc');
   document.getElementById('secAch').hidden = !peut('achats');
   document.getElementById('secFour').hidden = !peut('fournisseurs');

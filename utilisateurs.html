@@ -108,6 +108,9 @@
       <h4>Identité</h4>
       <label class="l" for="eNom">Nom et prénom</label>
       <input class="champ" id="eNom" maxlength="60" autocomplete="off">
+      <label class="l" for="eEmail" style="margin-top:12px">Boîte email (facultatif)</label>
+      <input class="champ" id="eEmail" type="email" maxlength="120" autocomplete="off" inputmode="email" placeholder="prenom.nom@novafit.fr">
+      <div class="aide" style="font-size:13px;color:var(--mute);margin-top:4px">Sert à envoyer à la personne ses relevés commerciaux (droit « Commercial »).</div>
     </div>
     <div class="sec" id="secCode">
       <h4>Code de connexion</h4>
@@ -157,9 +160,10 @@ const LIB = {
   gestion: ['Gestion', 'Interventions terminées et suivi'],
   fournisseurs: ['Fournisseurs', 'Annuaire des fournisseurs'],
   distance: ['Bon à signer à distance', 'Envoyer un bon au client pour qu\'il le signe en ligne'],
+  commercial: ['Commercial', 'Relevés de rendez-vous clients : le compte rendu part à sa boîte email (à renseigner ci-dessus)'],
   admin: ['Administrateur', 'Tous les droits + gestion des utilisateurs']
 };
-const COURT = { jonction: 'Jonction', intervention: 'Intervention', nc: 'NC', achats: 'Achats', gestion: 'Gestion', fournisseurs: 'Fournisseurs', distance: 'Signature à distance', admin: 'Administrateur' };
+const COURT = { jonction: 'Jonction', intervention: 'Intervention', nc: 'NC', achats: 'Achats', gestion: 'Gestion', fournisseurs: 'Fournisseurs', distance: 'Signature à distance', commercial: 'Commercial', admin: 'Administrateur' };
 const PRESETS = [['Technicien', ['jonction', 'intervention']], ['Gestionnaire', ['jonction', 'intervention', 'nc', 'achats', 'gestion', 'fournisseurs']], ['Administrateur', ['admin']]];
 let DROITS = [], donnees = null, courant = null, droitsEd = [], modifie = false, codeVisible = false;
 const el = id => document.getElementById(id);
@@ -228,6 +232,7 @@ function ouvrir(u) {
   droitsEd = u ? u.droits.slice() : ['jonction', 'intervention'];
   el('edTitre').textContent = u ? u.nom : 'Nouvel utilisateur';
   el('eNom').value = u ? u.nom : '';
+  el('eEmail').value = u ? (u.email || '') : '';
   el('eActif').checked = u ? u.actif : true;
   el('secCode').hidden = el('secActif').hidden = el('secApps').hidden = !u;
   el('edSauver').textContent = u ? 'Enregistrer' : 'Créer le compte';
@@ -255,6 +260,7 @@ function appareils() {
   });
 }
 el('eNom').addEventListener('input', () => { modifie = true; el('edSauver').disabled = false; });
+el('eEmail').addEventListener('input', () => { modifie = true; el('edSauver').disabled = false; });
 el('eActif').addEventListener('change', () => { modifie = true; el('edSauver').disabled = false; });
 el('bVoir').onclick = () => { codeVisible = !codeVisible; majCode(); };
 el('bCopier').onclick = async () => { try { await navigator.clipboard.writeText(courant.code); el('bCopier').textContent = 'Copié ✓'; setTimeout(() => el('bCopier').textContent = 'Copier', 1500); } catch (x) { codeVisible = true; majCode(); } };
@@ -273,7 +279,7 @@ el('bCodeSauver').onclick = async () => {
   const bt = el('bCodeSauver'); bt.disabled = true; msg.className = ''; msg.textContent = 'Enregistrement du code...';
   try {
     const o = {}; DROITS.forEach(d => { o[d] = courant.droits.indexOf(d) >= 0; });
-    await Nova.api('usersSauver', { utilisateur: { ligne: courant.ligne, ancienNom: courant.nom, nom: courant.nom, code: nv, actif: courant.actif, droits: o } }, 20000);
+    await Nova.api('usersSauver', { utilisateur: { ligne: courant.ligne, ancienNom: courant.nom, nom: courant.nom, code: nv, actif: courant.actif, droits: o, email: courant.email || '' } }, 20000);
     courant.code = nv; codeVisible = true; codeEdition(false); majCode();
     msg.className = 'ok'; msg.textContent = '✓ Code enregistré : transmets-le à la personne.';
     try { await charger(); } catch (x) {}
@@ -287,10 +293,10 @@ el('edSauver').onclick = async () => {
   const msg = el('msgEd'); msg.className = ''; msg.textContent = 'Enregistrement...'; el('edSauver').disabled = true;
   try {
     if (courant) {
-      await Nova.api('usersSauver', { utilisateur: { ligne: courant.ligne, ancienNom: courant.nom, nom: el('eNom').value, code: courant.code, actif: el('eActif').checked, droits: droitsObj() } }, 20000);
+      await Nova.api('usersSauver', { utilisateur: { ligne: courant.ligne, ancienNom: courant.nom, nom: el('eNom').value, code: courant.code, actif: el('eActif').checked, droits: droitsObj(), email: el('eEmail').value } }, 20000);
       modifie = false; await charger(); fermer();
     } else {
-      const r = await Nova.api('usersCreer', { utilisateur: { nom: el('eNom').value, droits: droitsObj() } }, 20000);
+      const r = await Nova.api('usersCreer', { utilisateur: { nom: el('eNom').value, droits: droitsObj(), email: el('eEmail').value } }, 20000);
       modifie = false; msg.textContent = '';
       el('codeCree').innerHTML = ''; const d = h('div', 'nouveauCode', 'Compte créé. Code à transmettre à la personne :'); d.appendChild(h('code', null, r.code));
       const b = h('button', 'btnP', 'Copier le code'); b.type = 'button'; b.onclick = async () => { try { await navigator.clipboard.writeText(r.code); b.textContent = 'Copié ✓'; } catch (x) {} }; d.appendChild(b);
