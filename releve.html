@@ -524,6 +524,21 @@ function blank(prev){return{example:false,idEnvoi:'',rdv:{client:'',date:today()
 function migrate(st){(st?.items||[]).forEach(it=>{const f=it.f||{};if(it.type==='convoyeur'&&f.incl&&f.incl!=='Oui'&&f.incl!=='Non'){f.incl_info=f.incl+'°';f.incl='Oui'}if(f.guide==='Oui')f.guide='1';if(f.guide==='Non')f.guide='0';
   [['racc_type','r1_type'],['racc_type_autre','r1_type_autre'],['racc_fix','r1_fix'],['racc_fix_autre','r1_fix_autre']].forEach(([a,b])=>{if(f[a]&&!f[b]){f[b]=f[a];delete f[a]}});});return st}
 function load(){try{const s=localStorage.getItem(KEY);return s?migrate(JSON.parse(s)):null}catch(e){return null}}
+const KEY_ATT='releve-commercial-attente';
+function loadAtt(){try{const a=JSON.parse(localStorage.getItem(KEY_ATT)||'[]');return Array.isArray(a)?a.map(migrate):[]}catch(e){return[]}}
+let ATT=loadAtt();
+function saveAtt(){try{localStorage.setItem(KEY_ATT,JSON.stringify(ATT))}catch(e){toast('Mémoire du téléphone pleine : impossible de mettre ce rendez-vous en attente.')}}
+const enCours=st=>!!(st&&(st.started||(st.items&&st.items.length)||(st.rdv&&st.rdv.client&&st.rdv.client.trim())));
+let attDel=null;
+function attHTML(){
+  if(!ATT.length)return '';
+  return `<h2>Autres rendez-vous en attente (${ATT.length})</h2><div class="items">${ATT.map((a,i)=>{
+    const n=(a.items||[]).length;
+    const row=`<div class="itemrow"><button class="item" data-act="resume" data-i="${i}"><span style="min-width:0"><span class="t" style="display:block">${esc(a.rdv.client||'Sans nom')}</span><span class="s">${fmtDate(a.rdv.date)} · ${n} relevé${n>1?'s':''}</span></span><span class="m">Reprendre</span></button>
+    <button class="trash" data-act="attdel" data-i="${i}" aria-label="Supprimer ce rendez-vous en attente"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button></div>`;
+    const al=attDel===i?`<div class="alert" role="alertdialog"><p><b>Supprimer le rendez-vous ${esc(a.rdv.client||'sans nom')} ?</b><br>Ses relevés et ses photos seront effacés. Cette action est définitive.</p><div class="row"><button class="btn" data-act="attdel-cancel">Annuler</button><button class="btn danger armed" data-act="attdel-confirm" data-i="${i}">Supprimer</button></div></div>`:'';
+    return row+al}).join('')}</div>`;
+}
 let saveWarned=false;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){if(!saveWarned){toast('Mémoire du téléphone pleine : les dernières photos ne sont pas sauvegardées si la page est fermée. Envoie le récap avant.');saveWarned=true}}}
 
@@ -628,7 +643,7 @@ function updChecks(){const c=$('checks');if(c&&draft){c.innerHTML=checksHTML(dra
 /* ============ Rendu ============ */
 const $=id=>document.getElementById(id);
 function render(scroll){
-  armed=null; if(view!=='rdv'){pendingDel=null;rdvDel=false}
+  armed=null; if(view!=='rdv'){pendingDel=null;rdvDel=false;attDel=null}
   if(view==='rdv')renderRdv();else if(view==='edit')renderEdit();else renderRecap();
   if(scroll)window.scrollTo(0,0);
 }
@@ -641,6 +656,7 @@ function renderRdv(){
   setTop(`<h1>Rendez-vous client<span class="hsub">Relevé commercial</span></h1>`);
   let h=flashEnvoi?`<div class="banner"><p>${esc(flashEnvoi)}</p></div>`:'';
   if(!started){
+    if(!enCours(state))h+=attHTML();
     h+=`<div class="card stack">
       <div class="field"><label for="r-client">Client *</label><input type="text" id="r-client" data-r="client" value="${esc(r.client)}" placeholder="Nom du client" autocomplete="off"></div>
       <div class="grid2"><div class="field"><label for="r-date">Date</label><input type="date" id="r-date" data-r="date" value="${esc(r.date)}"></div>
@@ -650,6 +666,7 @@ function renderRdv(){
       <p class="err" id="rdv-err" hidden>Saisis le nom du client pour créer le rendez-vous.</p>
     </div>`;
     if(r.client||state.items.length)h+=rdvDel?`${rdvDel?`<div class="alert" role="alertdialog" aria-label="Confirmer la suppression du rendez-vous"><p><b>Supprimer le rendez-vous${r.client?' '+esc(r.client):''} ?</b><br>${state.items.length?(state.items.length>1?`Ses ${state.items.length} points relevés`:'Son point relevé')+', les photos et les notes seront effacés. ':''}Cette action est définitive.</p><div class="row"><button class="btn" data-act="rdvdel-cancel">Annuler</button><button class="btn danger armed" data-act="rdvdel-confirm">Supprimer</button></div></div>`:''}`:`<button class="btn danger" data-act="rdvdel">Supprimer ce rendez-vous</button>`;
+    if(enCours(state)&&ATT.length)h+=attHTML();
     $('app').innerHTML=h;
     bar(`<button class="btn primary" data-act="create">Créer le rendez-vous</button>`);
     return;
@@ -676,6 +693,7 @@ function renderRdv(){
       const alert=pendingDel===it.id?`<div class="alert" role="alertdialog" aria-label="Confirmer la suppression"><p><b>Supprimer le point ${repOf(it)} – ${esc(it.desig||t.label)} ?</b><br>Ses cotes, ses photos et son commentaire seront effacés. Cette action est définitive.</p><div class="row"><button class="btn" data-act="del-cancel">Annuler</button><button class="btn danger armed" data-act="del-confirm">Supprimer</button></div></div>`:'';
       return row+alert;}).join('')}</div>`;
   h+=`<div class="field"><label for="r-notes">Notes générales du rendez-vous</label><textarea id="r-notes" data-r="notes" placeholder="Délais, contexte, suite à donner…">${esc(r.notes)}</textarea></div>`;
+  h+=`<button class="btn" data-act="park">Mettre ce rendez-vous en attente et en commencer un autre</button>`+attHTML();
   $('app').innerHTML=h;
   bar(`<button class="btn primary" data-act="recap" ${state.items.length?'':'disabled'}>Valider le rendez-vous</button>`);
 }
@@ -969,6 +987,11 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act;if(!a)return;
   switch(a){
     case 'create':{if(!state.rdv.client.trim()){$('rdv-err').hidden=false;$('r-client').focus();return}state.started=true;save();render(true);break}
+    case 'park':{if(enCours(state)){ATT.unshift(state);saveAtt()}state=blank();save();view='rdv';render(true);toast('Rendez-vous mis en attente.');break}
+    case 'resume':{const i=+b.dataset.i,nx=ATT[i];if(!nx)break;ATT.splice(i,1);if(enCours(state))ATT.unshift(state);state=nx;saveAtt();save();view='rdv';render(true);break}
+    case 'attdel':attDel=+b.dataset.i;renderRdv();break;
+    case 'attdel-cancel':attDel=null;renderRdv();break;
+    case 'attdel-confirm':ATT.splice(+b.dataset.i,1);attDel=null;saveAtt();renderRdv();toast('Rendez-vous en attente supprimé.');break;
     case 'rdvdel':rdvDel=true;renderRdv();break;
     case 'rdvdel-cancel':rdvDel=false;renderRdv();break;
     case 'rdvdel-confirm':rdvDel=false;state=blank(state);save();view='rdv';render(true);toast('Rendez-vous supprimé.');break;

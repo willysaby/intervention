@@ -123,7 +123,7 @@
     </section>
     <section class="section" id="secComm" hidden>
       <h2>Commercial</h2>
-      <a class="gros" id="btnComm" href="releve.html"><div class="pic" id="icComm"></div><div class="tx"><b>Relevé commercial</b><span>Rendez-vous client : relevés, photos, compte rendu par mail</span></div><span class="fl" id="flComm"></span></a>
+      <a class="gros" id="btnComm" href="releve.html"><div class="pic" id="icComm"></div><div class="tx"><b>Relevé commercial</b><span>Rendez-vous client : relevés, photos, compte rendu par mail</span></div><span class="fl" id="flComm"></span><span class="pastille" id="pastilleComm" hidden></span></a>
     </section>
     <section class="section" id="secNc" hidden>
       <h2>Non-conformités</h2>
@@ -294,6 +294,17 @@ function dessiner() {
   document.getElementById('secComm').hidden = !peut('commercial');
   document.getElementById('icComm').innerHTML = Shell.svg('clipboard', 30);
   document.getElementById('flComm').innerHTML = Shell.svg('chevron', 24);
+  try {
+    let nb = 0;
+    const cur = JSON.parse(localStorage.getItem('releve-commercial-v2') || 'null');
+    if (cur && (cur.started || (cur.items && cur.items.length) || (cur.rdv && String(cur.rdv.client || '').trim()))) nb++;
+    const att = JSON.parse(localStorage.getItem('releve-commercial-attente') || '[]');
+    if (Array.isArray(att)) nb += att.length;
+    const bc = document.getElementById('btnComm'), pc = document.getElementById('pastilleComm');
+    bc.classList.toggle('jaune', nb > 0);
+    pc.hidden = !(nb > 0); pc.textContent = String(nb);
+    document.getElementById('flComm').hidden = nb > 0;
+  } catch (e) {}
   document.getElementById('secNc').hidden = !peut('nc');
   document.getElementById('secAch').hidden = !peut('achats');
   document.getElementById('secFour').hidden = !peut('fournisseurs');
