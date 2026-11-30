@@ -1,8 +1,8 @@
 // Service worker : copie locale d'abord (ouverture instantanée même avec un réseau très faible),
 // mise à jour en arrière-plan. Les nouvelles versions sont donc prises en compte à l'ouverture suivante.
-const CACHE = 'novafit-v74';
+const CACHE = 'novafit-v75';
 const FICHIERS = ['./', 'index.html', 'intervention.html', 'jonction.html', 'commandes.html', 'termines.html', 'nc.html', 'nc-ajout.html', 'achats.html', 'achat-nouveau.html', 'fournisseurs.html', 'utilisateurs.html', 'distance.html', 'signer.html', 'maintenance.html', 'phrases.html', 'techniciens.html',
-  'releve.html', 'pdf-lib.min.js', 'commun.js', 'commun.css', 'theme.js', 'theme.css', 'shell.js', 'shell.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+  'releve.html', 'historique-commercial.html', 'pdf-lib.min.js', 'commun.js', 'commun.css', 'theme.js', 'theme.css', 'shell.js', 'shell.css', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/';
 
 self.addEventListener('install', e => {

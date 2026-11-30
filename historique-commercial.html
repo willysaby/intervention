@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0e9062">
+<title>Historique commercial</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="shell.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="commun.css">
+<style>
+  .tri { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+  .tri button { padding: 8px 12px; font-size: 14px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; font-weight: 600; color: var(--ink); }
+  .tri button.on { background: var(--vert); border-color: var(--vert); color: #fff; }
+  .rap { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--card); border: none; border-radius: 12px; padding: 12px 14px; box-shadow: 0 1px 4px var(--ombre); color: var(--ink); font-size: 16px; }
+  .rap .tx { flex: 1; min-width: 0; }
+  .rap b { font-size: 17px; display: block; overflow-wrap: anywhere; }
+  .rap small { display: block; margin-top: 2px; color: var(--mute); font-size: 13px; }
+  .rap .nb { background: var(--accent-soft, rgba(14,144,98,.15)); color: var(--vert); border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 13px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <div class="haut"><a href="./">← Accueil</a><h1>Historique commercial</h1></div>
+  <div class="filtres">
+    <div><label for="recherche">Recherche</label><input class="champ" id="recherche" type="search" placeholder="Client, contact, site…"></div>
+    <div id="blocCom" hidden><label for="fCom">Commercial</label><select class="champ" id="fCom"><option value="">Tous</option></select></div>
+    <div><label for="fDu">Date : du</label><input class="champ" id="fDu" type="date"></div>
+    <div><label for="fAu">au</label><input class="champ" id="fAu" type="date"></div>
+    <div><button class="btn" type="button" id="btnEff">Effacer</button></div>
+  </div>
+  <div class="tri" id="tri"></div>
+  <div id="infos"></div>
+  <div id="erreur" class="erreurPage" hidden></div>
+  <div class="liste" id="liste"></div>
+</div>
+<script src="config.js"></script>
+<script src="commun.js"></script>
+<script>
+const TRIS = [['date', 'Date'], ['client', 'Client'], ['commercial', 'Commercial']];
+let D = null, tri = 'date', sens = -1;
+const $ = id => document.getElementById(id);
+const fmt = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(d || ''); };
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function dessinerTri() {
+  const admin = D && D.admin;
+  $('tri').innerHTML = TRIS.filter(t => t[0] !== 'commercial' || admin).map(t =>
+    `<button type="button" data-t="${t[0]}" class="${tri === t[0] ? 'on' : ''}">${t[1]}${tri === t[0] ? (sens < 0 ? ' ↓' : ' ↑') : ''}</button>`).join('');
+}
+function dessiner() {
+  if (!D) return;
+  const q = Nova.norm($('recherche').value), com = $('fCom').value, du = $('fDu').value, au = $('fAu').value;
+  let l = D.rapports.filter(r => (!q || Nova.norm([r.client, r.contact, r.lieu, r.commercial].join(' ')).indexOf(q) >= 0) &&
+    (!com || r.commercial === com) && (!du || r.date >= du) && (!au || r.date <= au));
+  const cle = r => tri === 'client' ? Nova.norm(r.client) : tri === 'commercial' ? Nova.norm(r.commercial) : (r.date + ' ' + r.heure);
+  l.sort((a, b) => { const x = cle(a), y = cle(b); return (x < y ? -1 : x > y ? 1 : 0) * sens || (a.envoye - b.envoye) * sens; });
+  $('infos').textContent = l.length + ' rapport' + (l.length > 1 ? 's' : '') + (l.length !== D.rapports.length ? ' sur ' + D.rapports.length : '');
+  $('liste').innerHTML = l.length ? l.map(r => `<button class="rap" type="button" data-id="${esc(r.id)}" data-c="${esc(r.client)}"><span class="tx"><b>${esc(r.client)}</b>
+    <small>${fmt(r.date)}${r.heure ? ' · ' + esc(r.heure) : ''}${D.admin ? ' · ' + esc(r.commercial) : ''}${r.contact ? ' · ' + esc(r.contact) : ''}${r.lieu ? ' · ' + esc(r.lieu) : ''}</small></span>
+    <span class="nb">${r.nb} relevé${r.nb > 1 ? 's' : ''}</span></button>`).join('')
+    : '<div class="erreurPage" style="color:var(--mute);font-weight:500">Aucun rapport pour l\'instant. Chaque rapport de visite envoyé apparaît ici.</div>';
+  dessinerTri();
+}
+async function ouvrir(b) {
+  const txt = $('infos').textContent;
+  $('infos').textContent = 'Ouverture du rapport…';
+  try {
+    const r = await Nova.api('releveDocument', { id: b.dataset.id }, 45000);
+    $('infos').textContent = txt;
+    Nova.ouvrirVisio({ donnees: r.donnees, titre: 'Rendez-vous ' + b.dataset.c });
+  } catch (e) { $('infos').textContent = e.message; }
+}
+async function charger() {
+  $('infos').textContent = 'Chargement…';
+  try {
+    D = await Nova.api('releveHistorique', null, 30000);
+    if (D.admin) {
+      $('blocCom').hidden = false;
+      const noms = Array.from(new Set(D.rapports.map(r => r.commercial))).sort();
+      $('fCom').innerHTML = '<option value="">Tous</option>' + noms.map(n => `<option>${esc(n)}</option>`).join('');
+    }
+    dessiner();
+  } catch (e) { $('infos').textContent = ''; const x = $('erreur'); x.textContent = e.message; x.hidden = false; }
+}
+if (Nova.exiger('commercial')) {
+  ['recherche', 'fCom', 'fDu', 'fAu'].forEach(id => $(id).addEventListener('input', dessiner));
+  $('btnEff').onclick = () => { ['recherche', 'fCom', 'fDu', 'fAu'].forEach(id => $(id).value = ''); dessiner(); };
+  $('tri').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (tri === t) sens = -sens; else { tri = t; sens = t === 'date' ? -1 : 1; } dessiner(); });
+  $('liste').addEventListener('click', e => { const b = e.target.closest('.rap'); if (b) ouvrir(b); });
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  dessinerTri();
+  charger();
+}
+</script>
+<script src="shell.js"></script>
+</body>
+</html>

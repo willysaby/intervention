@@ -124,6 +124,7 @@
     <section class="section" id="secComm" hidden>
       <h2>Commercial</h2>
       <a class="gros" id="btnComm" href="releve.html"><div class="pic" id="icComm"></div><div class="tx"><b>Relevé commercial</b><span>Rendez-vous client : relevés, photos, compte rendu par mail</span></div><span class="fl" id="flComm"></span><span class="pastille" id="pastilleComm" hidden></span></a>
+      <a class="gros" id="btnHistComm" href="historique-commercial.html"><div class="pic" id="icHistComm"></div><div class="tx"><b>Historique commercial</b><span>Mes rapports de visite envoyés</span></div><span class="fl" id="flHistComm"></span></a>
     </section>
     <section class="section" id="secNc" hidden>
       <h2>Non-conformités</h2>
@@ -294,6 +295,8 @@ function dessiner() {
   document.getElementById('secComm').hidden = !peut('commercial');
   document.getElementById('icComm').innerHTML = Shell.svg('clipboard', 30);
   document.getElementById('flComm').innerHTML = Shell.svg('chevron', 24);
+  document.getElementById('icHistComm').innerHTML = Shell.svg('check', 30);
+  document.getElementById('flHistComm').innerHTML = Shell.svg('chevron', 24);
   try {
     let nb = 0;
     const cur = JSON.parse(localStorage.getItem('releve-commercial-v2') || 'null');

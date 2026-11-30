@@ -255,7 +255,7 @@ function COUPLING(W,mirror){
   return g;
 }
 const TYPES = {
-  bande:{label:'Bande',prefix:'B',vh:250,
+  bande:{label:'Bande',prefix:'B',vh:250,commentHint:"Infos complémentaires : gras, abrasion, accès, état…",
     dims:[{k:'largeur',label:'Largeur',x:52,y:118},{k:'longueur',label:'Longueur',x:225,y:216}],
     fields:[
       {k:'matiere',label:'Matière / référence',kind:'text',ph:'ex. PVC 2 plis vert'},
@@ -302,7 +302,7 @@ const TYPES = {
       s+=T(x0+4,y0-6,'vue de dessus');
       return s;}
   },
-  rouleau:{label:'Rouleau',prefix:'R',vh:250,
+  rouleau:{label:'Rouleau',prefix:'R',vh:250,commentHint:"Infos complémentaires : humidité, abrasion, alimentaire, accès, état…",
     dims:[{k:'l_tube',label:'L tube',x:200,y:36},{k:'l_axe',label:'L axe',x:200,y:222},{k:'d_tube',label:'Ø tube',x:200,y:128},{k:'d_extr',label:'Ø extr.',full:'Ø aux extrémités (bi-tronconique)',x:118,y:160,when:f=>yes(f.bitronc)},{k:'d_axe',label:'Ø axe',x:52,y:70}],
     fields:[MATIERE,GARN,BITRONC,GORGES,
       {k:'ressort',label:'Axe à ressort',kind:'yesno'},
@@ -321,7 +321,7 @@ const TYPES = {
       s+=L(30,117,64,117,'ext')+L(30,133,64,133,'ext')+DD(56,117,133);
       return s;}
   },
-  tambour:{label:'Tambour',prefix:'TM',vh:330,
+  tambour:{label:'Tambour',prefix:'TM',vh:330,commentHint:"Infos complémentaires : humidité, abrasion, alimentaire, accès, état…",
     dims:[
       {k:'l_tamb',label:'L tambour',x:210,y:30},
       {k:'l_tot',label:'L totale',full:'Longueur totale',x:200,y:305},
