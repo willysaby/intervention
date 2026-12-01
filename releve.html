@@ -65,7 +65,7 @@
 #rel .rdv-head{display:flex;flex-direction:column;gap:2px}
 #rel .rdv-head .client{font-family:var(--f-display);font-size:24px;font-weight:600;line-height:1.15;text-wrap:balance}
 #rel .rdv-head .when{font-family:var(--f-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-#rel .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#rel .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 #rel .sheet-bg{position:fixed;inset:0;z-index:30;background:rgba(10,20,15,.45);border:0}
 #rel .sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:var(--surface);border-radius:16px 16px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.25);
   padding:14px max(16px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
@@ -270,7 +270,7 @@ const TYPES = {
         {k:'guide_entraxe',label:'Entraxe des guides',kind:'num',unit:'mm',when:f=>f.guide==='2'}]},
       {k:'tass',label:'Tasseaux',kind:'yesno',sub:[
         {k:'tass_h',label:'Hauteur',kind:'num',unit:'mm'},
-        {k:'tass_l',label:'Largeur du tasseau',kind:'num',unit:'mm'},
+        {k:'tass_l',label:'Longueur du tasseau',kind:'num',unit:'mm'},
         {k:'tass_pas',label:'Pas (entraxe)',kind:'num',unit:'mm'},
         {k:'tass_inc',label:'Incliné',kind:'yesno'}]},
       {k:'bords',label:'Bords de contenance',kind:'yesno',sub:[
@@ -494,13 +494,103 @@ TYPES.jrect={label:'Joint rectangulaire',prefix:'JR',vh:258,redraw:['n_long','n_
 TYPES.jautre={label:'Joint autre forme',prefix:'JA',vh:250,dims:[],fields:[...MAT_EP],free:true,
   photoHint:'Prends en photo le plan ou le joint (pose-le sur une feuille avec un mètre à côté).'};
 TYPES.autre={label:'Autre',prefix:'A',vh:250,dims:[],fields:[],free:true};
+
+/* --- Garnissage (chiffrage d'un garnissage de rouleau ou de tambour) --- */
+TYPES.garnissage={label:'Garnissage',prefix:'G',vh:250,
+  commentHint:"Infos complémentaires : dureté, couleur, alimentaire, état du fer, accès…",
+  dims:[{k:'longueur',label:'Longueur',x:200,y:36},
+        {k:'d_fer',label:'Ø fer',full:'Ø du fer (support)',x:62,y:125},
+        {k:'d_fini',label:'Ø fini',full:'Ø fini (après garnissage)',x:262,y:125},
+        {k:'d_extr',label:'Ø extr.',full:'Ø fini aux extrémités (bi-tronconique)',x:118,y:178,when:f=>yes(f.bitronc)}],
+  fields:[
+    {k:'garn_type',label:'Type de garnissage',kind:'chips',options:['Matière enroulée','Caoutchouc','Polyuréthane'],other:true},
+    BITRONC,
+    {k:'garn_info',label:'Précisions (dureté, couleur, référence…)',kind:'text',opt:true,ph:'ex. 65 Shore A, rouge, alimentaire'}],
+  svg(f){let s=MK;const x0=84,x1=316,cy=125,top=70,bot=180;
+    const bi=yes(f.bitronc),g=bi
+      ?`<polygon points="${x0},${cy-43} ${x0+58},${top} ${x1-58},${top} ${x1},${cy-43} ${x1},${cy+43} ${x1-58},${bot} ${x0+58},${bot} ${x0},${cy+43}" class="part"/><line x1="${x0+58}" y1="${top}" x2="${x0+58}" y2="${bot}" class="thin"/><line x1="${x1-58}" y1="${top}" x2="${x1-58}" y2="${bot}" class="thin"/>`
+      :`<rect x="${x0}" y="${top}" width="${x1-x0}" height="${bot-top}" class="part"/>`;
+    s+=g;
+    // hachures : couche de garnissage au-dessus et au-dessous du fer
+    const ht=bi?[x0+8,x1-8]:[x0+6,x1-6];
+    for(let x=x0+14;x<x1-10;x+=16){s+=`<line x1="${x}" y1="${top+(bi&&(x<x0+58||x>x1-58)?12:3)}" x2="${x-8}" y2="${cy-17}" class="thin" style="opacity:.55"/><line x1="${x}" y1="${bot-(bi&&(x<x0+58||x>x1-58)?12:3)}" x2="${x-8}" y2="${cy+17}" class="thin" style="opacity:.55"/>`}
+    // fer (support) : traverse le garnissage et dépasse de chaque côté
+    s+=`<rect x="34" y="${cy-14}" width="332" height="28" class="part2"/>`;
+    s+=`<line x1="20" y1="${cy}" x2="380" y2="${cy}" class="axis"/>`;
+    s+=T(x1-4,bot+20,f.garn_type==='Autre'?(f.garn_type_autre||'garnissage'):(f.garn_type||'garnissage'),'end');
+    // longueur
+    s+=L(x0,top-4,x0,28,'ext')+L(x1,top-4,x1,28,'ext')+D(x0,36,x1,36);
+    // Ø fer (flèches extérieures au fer, côté gauche)
+    s+=DD(62,cy-14,cy+14);
+    // Ø fini
+    s+=D(262,top,262,bot);
+    if(bi)s+=D(x0+6,cy-43,x0+6,cy+43);
+    s+=T(34,cy-26,'fer','start');
+    return s;}
+};
+TYPES.garnissage.defaults={bitronc:'Non'};
+
+/* --- Manchette (tube soudé avec une ou deux brides) : plan différent selon la forme --- */
+const brideOn = f => f.brides==='Une' || f.brides==='Deux';
+const brideSep = f => f.brides==='Deux' && f.b_id==='Non';
+const brideLbl = (n,txt) => f => brideSep(f) ? `Bride ${n} · ${txt}` : (f.brides==='Deux' ? `Brides (identiques) · ${txt}` : `Bride · ${txt}`);
+const brideFields = n => [
+  {k:`b${n}_dext`,label:brideLbl(n,'Ø extérieur'),kind:'num',unit:'mm',when:f=>(n===1||brideSep(f))&&f.forme!=='Rectangulaire'},
+  {k:`b${n}_lext`,label:brideLbl(n,'longueur extérieure'),kind:'num',unit:'mm',when:f=>(n===1||brideSep(f))&&f.forme==='Rectangulaire'},
+  {k:`b${n}_wext`,label:brideLbl(n,'largeur extérieure'),kind:'num',unit:'mm',when:f=>(n===1||brideSep(f))&&f.forme==='Rectangulaire'},
+  {k:`b${n}_nb`,label:brideLbl(n,'nombre de trous'),kind:'num',when:f=>n===1||brideSep(f)},
+  {k:`b${n}_dt`,label:brideLbl(n,'Ø des trous'),kind:'num',unit:'mm',when:f=>n===1||brideSep(f)},
+  {k:`b${n}_pcd`,label:f=>brideLbl(n,f.forme==='Rectangulaire'?'entraxe des trous (précision)':'Ø de position des trous')(f),kind:'text',opt:true,ph:'optionnel',when:f=>n===1||brideSep(f)}];
+TYPES.manchette={label:'Manchette',prefix:'M',vh:340,redraw:['b1_nb'],
+  commentHint:"Infos complémentaires : température, produit véhiculé, alimentaire, accès…",
+  dims:[{k:'hauteur',label:'Hauteur',x:338,y:84},
+        {k:'d',label:'Ø',full:'Ø de la manchette',x:200,y:245,when:f=>f.forme!=='Rectangulaire'},
+        {k:'l',label:'Longueur',x:200,y:174,when:f=>f.forme==='Rectangulaire'},
+        {k:'w',label:'Largeur',x:340,y:245,when:f=>f.forme==='Rectangulaire'}],
+  fields:[
+    {k:'forme',label:'Forme',kind:'chips',options:['Ronde','Rectangulaire']},
+    {k:'matiere',label:'Matière de la manchette',kind:'text',ph:'ex. acier, inox 304, PVC…'},
+    {k:'epaisseur',label:'Épaisseur',kind:'num',unit:'mm'},
+    {k:'brides',label:'Brides',kind:'chips',options:['Aucune','Une','Deux'],open:v=>v==='Une'||v==='Deux',sub:[
+      {k:'b_id',label:'Brides identiques',kind:'yesno',when:f=>f.brides==='Deux'},
+      ...brideFields(1),...brideFields(2)]}],
+  svg(f){let s=MK;const rect=f.forme==='Rectangulaire',nb=f.brides==='Deux'?2:f.brides==='Une'?1:0;
+    const ty=50,by=122,cx=200,cy=245;
+    s+=`<text x="16" y="22" class="tag">vue de côté</text><text x="16" y="166" class="tag">vue de dessus</text>`;
+    // vue de côté : le tube et ses brides
+    s+=`<rect x="130" y="${ty}" width="140" height="${by-ty}" class="part"/>`;
+    const trous=y=>[116,142,258,284].map(x=>`<circle cx="${x}" cy="${y}" r="2.2" fill="none" class="thin"/>`).join('');
+    if(nb>=1)s+=`<rect x="108" y="${ty-9}" width="184" height="11" class="part2"/>`+trous(ty-3.5);
+    if(nb>=2)s+=`<rect x="108" y="${by-2}" width="184" height="11" class="part2"/>`+trous(by+3.5);
+    s+=`<line x1="200" y1="${ty-22}" x2="200" y2="${by+22}" class="axis"/>`;
+    s+=L(292,ty,330,ty,'ext')+L(292,by,330,by,'ext')+D(322,ty,322,by);
+    // vue de dessus : forme ronde ou rectangulaire (dessin différent)
+    if(!rect){
+      const n=Math.max(3,Math.min(12,parseInt(f.b1_nb)||6));
+      if(nb)s+=`<circle cx="${cx}" cy="${cy}" r="68" class="part2"/>`+Array.from({length:n},(_,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return `<circle cx="${(cx+57*Math.cos(a)).toFixed(1)}" cy="${(cy+57*Math.sin(a)).toFixed(1)}" r="4" class="part"/>`}).join('');
+      s+=`<circle cx="${cx}" cy="${cy}" r="44" class="part"/><circle cx="${cx}" cy="${cy}" r="39" class="thin" fill="none"/>`;
+      s+=L(cx-80,cy,cx+80,cy,'axis')+L(cx,cy-80,cx,cy+80,'axis');
+      s+=D(cx-44,cy,cx+44,cy);
+    }else{
+      if(nb){s+=`<rect x="${cx-82}" y="${cy-58}" width="164" height="116" class="part2"/>`;
+        s+=[[-72,-48],[72,-48],[-72,48],[72,48],[0,-48],[0,48],[-72,0],[72,0]].map(([dx,dy])=>`<circle cx="${cx+dx}" cy="${cy+dy}" r="4" class="part"/>`).join('')}
+      s+=`<rect x="${cx-52}" y="${cy-36}" width="104" height="72" class="part"/><rect x="${cx-47}" y="${cy-31}" width="94" height="62" class="thin" fill="none"/>`;
+      s+=L(cx-52,cy-36,cx-52,172,'ext')+L(cx+52,cy-36,cx+52,172,'ext')+D(cx-52,180,cx+52,180);
+      s+=L(cx+52,cy-36,306,cy-36,'ext')+L(cx+52,cy+36,306,cy+36,'ext')+D(298,cy-36,298,cy+36);
+    }
+    if(nb)s+=T(cx,330,nb===2?'2 brides':'1 bride','middle');
+    return s;}
+};
+TYPES.manchette.defaults={forme:'Ronde',brides:'Aucune'};
 TYPES.bande.defaults={guide:'0',tass:'Non',bords:'Non'};
 TYPES.rouleau.defaults={gorges:'0'};
 TYPES.tambour.defaults={garn:'Non',gorges:'0'};
-const ORDER=['bande','rouleau','tambour','tuyau','convoyeur','joints','autre'];
+const ORDER=['bande','rouleau','tambour','garnissage','tuyau','manchette','convoyeur','joints','autre'];
 let jointsOpen=false, rdvDel=false;
 const ICON_TUYAU=()=>`<svg viewBox="0 0 56 34" class="ico-tuyau"><g transform="translate(-6.7,-20.5) scale(0.3)"><rect x="80" y="104" width="74" height="42" class="part"/>${L(110,104,110,146,'thin')}${L(124,104,124,146,'thin')}${COUPLING(234,false)}${COUPLING(234,true)}</g></svg>`;
 const GLYPH={
+  garnissage:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="12" y="3" width="32" height="28" rx="3"/><rect x="2" y="13.5" width="54" height="7" rx="1" fill="currentColor" stroke="none" opacity=".35"/><path d="M17,8 l-3,5 M24,8 l-3,5 M31,8 l-3,5 M38,8 l-3,5 M17,26 l-3,-5 M24,26 l-3,-5 M31,26 l-3,-5 M38,26 l-3,-5" stroke-width="1.4"/><rect x="2" y="14" width="10" height="6" fill="currentColor"/><rect x="44" y="14" width="10" height="6" fill="currentColor"/></svg>',
+  manchette:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><ellipse cx="28" cy="7" rx="20" ry="4.5"/><ellipse cx="28" cy="7" rx="11" ry="2.4" stroke-width="1.4"/><path d="M17,7 V25 M39,7 V25"/><ellipse cx="28" cy="27" rx="20" ry="4.5"/><circle cx="12" cy="7" r="1" fill="currentColor"/><circle cx="44" cy="7" r="1" fill="currentColor"/><circle cx="12" cy="27" r="1" fill="currentColor"/><circle cx="44" cy="27" r="1" fill="currentColor"/></svg>',
   jautre:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M10,6 H34 L46,14 V28 H22 L10,20 Z"/><path d="M20,13 H32 L37,17 V22 H25 L20,19 Z"/><circle cx="15" cy="12" r="1.5"/><circle cx="41" cy="23" r="1.5"/></svg>',
   joints:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2"><circle cx="28" cy="17" r="14"/><circle cx="28" cy="17" r="7"/><circle cx="28" cy="6.5" r="1.6"/><circle cx="28" cy="27.5" r="1.6"/><circle cx="17.5" cy="17" r="1.6"/><circle cx="38.5" cy="17" r="1.6"/></svg>',
   jcirc:'<svg viewBox="0 0 56 34" fill="none" stroke="currentColor" stroke-width="2"><circle cx="28" cy="17" r="14"/><circle cx="28" cy="17" r="7"/><circle cx="28" cy="6.5" r="1.6"/><circle cx="28" cy="27.5" r="1.6"/><circle cx="17.5" cy="17" r="1.6"/><circle cx="38.5" cy="17" r="1.6"/></svg>',
@@ -531,6 +621,13 @@ let ATT=loadAtt();
 function saveAtt(){try{localStorage.setItem(KEY_ATT,JSON.stringify(ATT))}catch(e){toast('Mémoire du téléphone pleine : impossible de mettre ce rendez-vous en attente.')}}
 const enCours=st=>!!(st&&(st.started||(st.items&&st.items.length)||(st.rdv&&st.rdv.client&&st.rdv.client.trim())));
 let attDel=null;
+document.addEventListener('nova:file',()=>{if(typeof view!=='undefined'&&view==='rdv'&&!envoiEnCours)renderRdv()});
+function fileHTML(){
+  const f=Nova.lireFile().filter(x=>x.action==='releveEnvoyer');
+  if(!f.length)return '';
+  const err=f.find(x=>x.erreur);
+  return `<div class="banner" style="border-color:#e0b100"><p><b>${f.length} rapport${f.length>1?'s':''} à envoyer</b> : ${f.map(x=>esc(x.libelle||'Rapport')).join(', ')}.<br>${err?'Refusé : '+esc(err.erreur):'Envoi automatique dès que le réseau revient.'}</p><button class="btn jaune" data-act="viderfile">Envoyer maintenant</button></div>`;
+}
 function attHTML(){
   if(!ATT.length)return '';
   return `<h2>Autres rendez-vous en attente (${ATT.length})</h2><div class="items">${ATT.map((a,i)=>{
@@ -579,8 +676,8 @@ function checks(it){
           else if(c&&c+out>L)w.push(`Guides : ${fx(out)} mm hors tout + ${c} mm du bord = ${fx(c+out)} mm, plus large que la bande (${L} mm).`);}
         else if(e&&e>L)w.push(`Guides : entraxe ${e} mm plus grand que la largeur de bande (${L} mm).`);}
       else if(c&&gw&&c+gw>L)w.push(`Guide : ${c} mm du bord + ${gname} (${gw}) = ${fx(c+gw)} mm, plus large que la bande (${L} mm).`);}
-    if(L&&yes(f.tass)){const tl=nv(f.tass_l);if(tl&&tl>L)w.push(`Tasseaux : largeur ${tl} mm, plus large que la bande (${L} mm).`);
-      if(tl&&yes(f.bords)){const be=nv(f.bords_entraxe);if(be&&tl>be)w.push(`Tasseaux (${tl} mm) plus larges que l'entraxe des bords de contenance (${be} mm).`)}}
+    if(L&&yes(f.tass)){const tl=nv(f.tass_l);if(tl&&tl>L)w.push(`Tasseaux : longueur ${tl} mm, plus longue que la largeur de la bande (${L} mm).`);
+      if(tl&&yes(f.bords)){const be=nv(f.bords_entraxe);if(be&&tl>be)w.push(`Tasseaux (longueur ${tl} mm) plus longs que l'entraxe des bords de contenance (${be} mm).`)}}
     if(L&&yes(f.bords)){const be=nv(f.bords_entraxe),bp=nv(f.bords_pos);
       if(be&&be>L)w.push(`Bords de contenance : entraxe ${be} mm, plus grand que la largeur de bande (${L} mm).`);
       if(be&&bp&&be+2*bp>L+0.5)w.push(`Bords de contenance : entraxe ${be} + 2 × ${bp} = ${fx(be+2*bp)} mm, dépasse la largeur de bande (${L} mm).`);}
@@ -655,7 +752,7 @@ function bar(html){$('bar').innerHTML=html}
 function renderRdv(){
   const r=state.rdv, started=state.started;
   setTop(`<h1>Rendez-vous client<span class="hsub">Relevé commercial</span></h1>`);
-  let h=flashEnvoi?`<div class="banner"><p>${esc(flashEnvoi)}</p></div>`:'';
+  let h=(flashEnvoi?`<div class="banner"><p>${esc(flashEnvoi)}</p></div>`:'')+fileHTML();
   if(!started){
     if(!enCours(state))h+=attHTML();
     h+=`<div class="card stack">
@@ -798,11 +895,11 @@ function recapBody(){
 function renderRecap(){
   setTop(`<button class="icon-btn" data-act="back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Récapitulatif<span class="hsub">${esc(state.rdv.client)}</span></h1>`);
   let h=`<div class="card stack"><div class="lbl">Envoi du compte rendu</div>
-    ${PROFIL.email?`<p class="note" style="margin:0">Le rapport PDF et les photos seront envoyés à <b class="mailto">${esc(PROFIL.email)}</b> depuis info@novafit.fr.</p>`
+    ${PROFIL.email?`<p class="note" style="margin:0">Le mail (client, interlocuteur, date, heure, objet) sera envoyé à <b class="mailto">${esc(PROFIL.email)}</b> depuis info@novafit.fr, avec <b>un PDF numéroté par relevé</b> (sans nom de client, transmissible tel quel à un fournisseur).</p>`
       :`<p class="err" style="margin:0">${PROFIL.nom?`Aucune boîte email n'est enregistrée pour ton compte : renseigne-la dans Maintenance &gt; Utilisateurs.`:`Tu es connecté avec un code commun, sans compte personnel : déconnecte-toi (accueil) et reconnecte-toi avec ton code personnel, qui a une boîte email.`} Tu peux déjà voir le PDF.</p>`}</div>
     <div id="recap">${recapBody()}</div>`;
   $('app').innerHTML=h;
-  bar(`<button class="btn" data-act="pdf">Voir le PDF</button><button class="btn primary" data-act="send" ${PROFIL.email?'':'disabled'}>Envoyer le compte rendu</button>`);
+  bar(`<button class="btn" data-act="pdf">Voir le PDF</button><button class="btn primary" data-act="send" ${PROFIL.email?'':'disabled'}>Envoyer le rapport de visite</button>`);
 }
 
 /* ============ Texte et envoi ============ */
@@ -822,7 +919,7 @@ function planPNG(it){
     img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});
 }
 const pdfSafe=s=>String(s??'').replace(/[’‘]/g,"'").replace(/[“”«»]/g,'"').replace(/[^\x20-\x7E -ÿ—–•€Œœ]/g,'');
-async function buildPDF(){
+async function buildPDF(it0,ref){
   const {PDFDocument,StandardFonts,rgb}=PDFLib;
   const doc=await PDFDocument.create();
   const F=await doc.embedFont(StandardFonts.Helvetica),FB=await doc.embedFont(StandardFonts.HelveticaBold);
@@ -839,31 +936,23 @@ async function buildPDF(){
   const startSeg=()=>{seg={top:y};y-=PAD};
   const endSeg=()=>{y-=PAD/2;frame(seg.top,y);seg=null;y-=16};
   newPage();
-  const r=state.rdv;
-  // --- en-tête : logo + titre
+  const t0=TYPES[it0.type];const r=state.rdv, items=[it0], REF=ref||"n° attribué à l'envoi";
+  // --- en-tête : logo + titre (aucun nom de client : le PDF peut être transmis tel quel à un fournisseur)
   let logo=null;try{const rr=await fetch('icon-192.png');if(rr.ok)logo=await doc.embedPng(await rr.arrayBuffer())}catch(e){}
   if(logo)page.drawImage(logo,{x:W-M-34,y:y-34,width:34,height:34});
-  page.drawText('COMPTE RENDU DE RENDEZ-VOUS',{x:M,y:y-9,size:9,font:FB,color:ACC});
+  page.drawText('DEMANDE - RELEVÉ DIMENSIONNEL',{x:M,y:y-9,size:9,font:FB,color:ACC});
   page.drawText('Novafit',{x:M,y:y-23,size:9,font:F,color:MUT});
   y-=44;
-  para(r.client,{size:22,font:FB,x:M,maxW:CW-44});y-=6;
-  // --- cadre d'identité du rendez-vous
-  const when=`${fmtDate(r.date)}${r.heure?' à '+r.heure:''}`;
-  const info=[['Contact',r.contact],['Site / ligne',r.lieu],['Date et heure',when],['Relevé par',PROFIL.nom],['Nombre de relevés',String(state.items.length)]].filter(x=>x[1]);
-  {const rows=info.map(([k,v])=>({k,l:wrap(v,FB,10.5,CW-2*PAD-120)}));const h=rows.reduce((s,q)=>s+q.l.length*14,0)+2*PAD;ensure(h);
-    page.drawRectangle({x:M,y:y-h,width:CW,height:h,color:SUNK,borderColor:LINE,borderWidth:1.1});let yy=y-PAD;
-    rows.forEach(q=>{page.drawText(pdfSafe(q.k),{x:M+PAD,y:yy-10.5,size:10,font:F,color:MUT});q.l.forEach(l=>{page.drawText(l,{x:M+PAD+120,y:yy-10.5,size:10.5,font:FB,color:INK});yy-=14})});y-=h+14}
-  if(r.notes){const lines=wrap('Notes : '+r.notes,F,10,CW-2*PAD);const h=lines.length*13.5+2*PAD-4;ensure(h);
-    page.drawRectangle({x:M,y:y-h,width:CW,height:h,borderColor:LINE,borderWidth:1.1});lines.forEach((l,i)=>page.drawText(l,{x:M+PAD,y:y-PAD+2-10-i*13.5,size:10,font:F,color:INK}));y-=h+16}
-  // --- un cadre par relevé
-  for(let n=0;n<state.items.length;n++){
-    const it=state.items[n],t=TYPES[it.type],rep=repOf(it);
+  para(REF,{size:24,font:FB,x:M,maxW:CW-44});y-=2;
+  para(`${TYPES[it0.type].label}${it0.desig?' — '+it0.desig:''}`,{size:12,font:FB,x:M,color:MUT,maxW:CW-44});y-=8;
+  for(let n=0;n<items.length;n++){
+    const it=items[n],t=TYPES[it.type],rep=repOf(it);
     ensure(36+190);
     startSeg();
     // bandeau de titre (pleine largeur du cadre)
     page.drawRectangle({x:M,y:seg.top-30,width:CW,height:30,color:ACCS,borderColor:LINE,borderWidth:1.1});
-    page.drawText(pdfSafe(`Relevé n°${n+1}  —  ${t.label}`),{x:M+PAD,y:seg.top-20,size:12.5,font:FB,color:ACC});
-    const rq=pdfSafe(`${rep}  ·  Quantité ${it.qty}`);page.drawText(rq,{x:W-M-PAD-F.widthOfTextAtSize(rq,10),y:seg.top-19.5,size:10,font:F,color:MUT});
+    page.drawText(pdfSafe(`${REF}  —  ${t.label}`),{x:M+PAD,y:seg.top-20,size:12.5,font:FB,color:ACC});
+    const rq=pdfSafe(`${rep}  ·  ${fmtDate(r.date)}  ·  Quantité ${it.qty}`);page.drawText(rq,{x:W-M-PAD-F.widthOfTextAtSize(rq,10),y:seg.top-19.5,size:10,font:F,color:MUT});
     y=seg.top-30-10;
     para(it.desig||t.label,{size:13,font:FB});y-=4;
     const free=!!t.free;const IW=cw();const pw=free?0:Math.min(300,IW*0.6),ph=free?0:pw*(t.vh||250)/400;
@@ -894,45 +983,82 @@ async function buildPDF(){
     endSeg();
   }
   const pages=doc.getPages();
-  pages.forEach((p,i)=>{const s=pdfSafe(`Novafit  ·  ${r.client}  ·  ${fmtDate(r.date)}  ·  page ${i+1}/${pages.length}`);p.drawText(s,{x:M,y:22,size:8,font:F,color:MUT})});
-  return new File([await doc.save()],`Releve-${slug(r.client)}-${r.date}.pdf`,{type:'application/pdf'});
+  pages.forEach((p,i)=>{const s=pdfSafe(`Novafit  ·  ${REF}  ·  page ${i+1}/${pages.length}`);p.drawText(s,{x:M,y:22,size:8,font:F,color:MUT})});
+  return new File([await doc.save()],`${(ref||'sans-numero').replace(/ /g,'-')}-${slug(t0.label)||'releve'}.pdf`,{type:'application/pdf'});
 }
 const b64d=u=>String(u).split(',')[1]||'';
 async function fileB64(file){const buf=new Uint8Array(await file.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return btoa(s)}
 let envoiEnCours=false, flashEnvoi='';
+/* --- Numéros de demande (AC 26 001) : réservés auprès du script, gardés en stock sur l'appareil pour fonctionner sans réseau --- */
+const REFK='releve-refs-v1';
+const yy2=()=>String(new Date().getFullYear()).slice(2);
+function stockGet(){try{const s=JSON.parse(localStorage.getItem(REFK)||'null');if(s&&s.u===PROFIL.nom&&Array.isArray(s.refs)){s.refs=s.refs.filter(r=>String(r).split(' ')[1]===yy2());return s}}catch(e){}return{u:PROFIL.nom,refs:[]}}
+function stockSet(s){try{localStorage.setItem(REFK,JSON.stringify(s))}catch(e){}}
+async function stockFill(min){
+  if(!navigator.onLine||!PROFIL.nom)return;
+  const s=stockGet();if(s.refs.length>=min)return;
+  try{const r=await Nova.api('releveNumeros',{nb:12-s.refs.length},15000);const s2=stockGet();s2.refs.push(...(r.refs||[]));stockSet(s2)}catch(e){}
+}
+async function attribuerRefs(){
+  for(const it of state.items){
+    if(it.ref)continue;
+    let s=stockGet();
+    if(!s.refs.length){await stockFill(1);s=stockGet()}
+    if(s.refs.length){it.ref=s.refs.shift();stockSet(s);save()}
+  }
+  stockFill(6);
+}
 async function send(){
   if(envoiEnCours)return;
   if(!PROFIL.email){toast("Aucune boîte email n'est enregistrée pour ton compte.");return}
-  if(!navigator.onLine){toast("Pas de réseau : l'envoi demande une connexion. Ton relevé reste enregistré sur le téléphone.");return}
   if(!window.PDFLib){toast("Le générateur PDF n'est pas chargé : recharge la page.");return}
   envoiEnCours=true;
   const btn=document.querySelector('[data-act="send"]');if(btn){btn.disabled=true;btn.textContent='Envoi en cours…'}
   try{
-    toast('Création du rapport PDF…');
-    const pdf=await buildPDF();
-    const photos=[];state.items.forEach(it=>{const rep=repOf(it);it.photos.forEach((p,i)=>photos.push({nom:`${rep}-${i+1}-${slug(it.desig||TYPES[it.type].label)}.jpg`,b64:b64d(p.data)}))});
+    toast('Création des rapports PDF…');
+    await attribuerRefs();
+    const docs=[];
+    for(const it of state.items){
+      const pdf=await buildPDF(it,it.ref||null);
+      docs.push({ref:it.ref||null,type:TYPES[it.type].label,desig:it.desig||'',qte:it.qty,pdf:{nom:pdf.name,b64:await fileB64(pdf)}});
+    }
     if(!state.idEnvoi){state.idEnvoi='R'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);save()}
     const r=state.rdv;
-    toast('Envoi en cours, ne ferme pas la page…');
-    const rep=await Nova.api('releveEnvoyer',{idEnvoi:state.idEnvoi,client:r.client,date:r.date,heure:r.heure,contact:r.contact,lieu:r.lieu,notes:r.notes,
-      releves:state.items.map((it,n)=>({n:n+1,type:TYPES[it.type].label,desig:it.desig||'',rep:repOf(it),qte:it.qty})),
-      pdf:{nom:pdf.name,b64:await fileB64(pdf)},photos:photos},180000);
-    flashEnvoi=`Compte rendu envoyé à ${rep.email||PROFIL.email}. Le rendez-vous est prêt pour un nouveau client.`;
+    const payload={idEnvoi:state.idEnvoi,client:r.client,date:r.date,heure:r.heure,contact:r.contact,lieu:r.lieu,notes:r.notes,docs};
+    let rep;
+    if(!navigator.onLine){rep=null}
+    else{
+      toast('Envoi en cours, ne ferme pas la page…');
+      try{rep=await Nova.api('releveEnvoyer',payload,180000)}catch(e){if(e&&e.code==='reseau')rep=null;else throw e}
+    }
+    if(!rep){
+      // Pas de réseau : le rapport est gardé dans la file d'envoi de l'appareil (comme les bons) et partira tout seul au retour du réseau
+      Nova.garderEnFile('releveEnvoyer',payload,'Rapport '+(r.client||'commercial'));
+      if(!Nova.lireFile().some(x=>x.id===payload.idEnvoi)){toast("Pas de réseau et mémoire du téléphone pleine : le rapport n'a pas pu être gardé en file. Il reste dans l'app : réessaie avec du réseau.");const b=document.querySelector('[data-act="send"]');if(b){b.disabled=!PROFIL.email;b.textContent="Envoyer le rapport de visite"}return}
+      flashEnvoi="Pas de réseau : le rapport est gardé sur le téléphone et partira tout seul au retour du réseau (ou avec « Envoyer maintenant » ci-dessous). Le rendez-vous est prêt pour un nouveau client.";
+      state=blank(state);save();view='rdv';render(true);return;
+    }
+    flashEnvoi=`Rapport envoyé à ${rep.email||PROFIL.email} (${docs.length} demande${docs.length>1?'s':''}${rep.refs&&rep.refs.length?' : '+rep.refs.join(', '):''}). Le rendez-vous est prêt pour un nouveau client.`;
     state=blank(state);save();view='rdv';render(true);
   }catch(e){
     const er=e&&e.message?e.message:'Erreur inconnue';
     toast(e&&e.code==='reseau'?"L'envoi n'a pas abouti (réseau trop faible). Ton relevé est conservé : réessaie avec une meilleure connexion.":'Envoi impossible : '+er);
-    const b=document.querySelector('[data-act="send"]');if(b){b.disabled=!PROFIL.email;b.textContent='Envoyer le compte rendu'}
+    const b=document.querySelector('[data-act="send"]');if(b){b.disabled=!PROFIL.email;b.textContent="Envoyer le rapport de visite"}
   }finally{envoiEnCours=false}
 }
 async function viewPDF(){
   if(!window.PDFLib){toast("Le générateur PDF n'est pas chargé : recharge la page.");return}
-  toast('Création du rapport PDF…');
-  try{const pdf=await buildPDF();const url=URL.createObjectURL(pdf);const w=window.open(url,'_blank');if(!w)showFallback(pdf,url)}catch(e){toast("Le PDF n'a pas pu être créé.");console.error(e)}
+  toast('Création des PDF…');
+  try{
+    const peek=stockGet().refs;let k=0;
+    const pdfs=[];for(const it of state.items)pdfs.push(await buildPDF(it,it.ref||peek[k++]||null));
+    if(pdfs.length===1){const url=URL.createObjectURL(pdfs[0]);const w=window.open(url,'_blank');if(!w)showFallback(pdfs,[url])}
+    else showFallback(pdfs,pdfs.map(p=>URL.createObjectURL(p)));
+  }catch(e){toast("Le PDF n'a pas pu être créé.");console.error(e)}
 }
-function showFallback(pdf,url){
+function showFallback(pdfs,urls){
   const el=document.createElement('div');el.className='card stack';el.id='fallback';
-  el.innerHTML=`<div class="lbl">Rapport PDF prêt (${Math.round(pdf.size/1024)} Ko)</div><a class="btn primary" style="text-align:center;text-decoration:none;display:block" href="${url}" download="${esc(pdf.name)}">Ouvrir / enregistrer le PDF</a>`;
+  el.innerHTML=`<div class="lbl">${pdfs.length>1?pdfs.length+' PDF prêts (un par demande)':'PDF prêt'}</div>`+pdfs.map((p,i)=>`<a class="btn primary" style="text-align:center;text-decoration:none;display:block" href="${urls[i]}" ${pdfs.length>1?'target="_blank" ':''}download="${esc(p.name)}">${esc(p.name)} (${Math.round(p.size/1024)} Ko)</a>`).join('');
   $('fallback')?.remove();$('app').prepend(el);window.scrollTo(0,0);
 }
 
@@ -988,6 +1114,7 @@ document.addEventListener('click',e=>{
   const a=b.dataset.act;if(!a)return;
   switch(a){
     case 'create':{if(!state.rdv.client.trim()){$('rdv-err').hidden=false;$('r-client').focus();return}state.started=true;save();render(true);break}
+    case 'viderfile':{if(!navigator.onLine){toast('Toujours pas de réseau.');break}toast('Envoi en cours…');Nova.viderFile().then(r=>{if(r&&r.envoyes)toast('Rapport envoyé.')});break}
     case 'park':{if(enCours(state)){ATT.unshift(state);saveAtt()}state=blank();save();view='rdv';render(true);toast('Rendez-vous mis en attente.');break}
     case 'resume':{const i=+b.dataset.i,nx=ATT[i];if(!nx)break;ATT.splice(i,1);if(enCours(state))ATT.unshift(state);state=nx;saveAtt();save();view='rdv';render(true);break}
     case 'attdel':attDel=+b.dataset.i;renderRdv();break;
@@ -1028,7 +1155,7 @@ document.addEventListener('click',e=>{
   const hh=()=>{const e=document.querySelector('.enteteApp');document.getElementById('rel').style.setProperty('--hh',(e?e.offsetHeight:64)+'px')};
   hh();window.addEventListener('resize',hh);setTimeout(hh,300);
   render(true);
-  try{const p=await Nova.api('releveProfil',null,15000);PROFIL={nom:p.nom||'',email:p.email||''};if(view==='recap')render(false)}catch(e){toast('Profil non chargé : '+e.message)}
+  try{const p=await Nova.api('releveProfil',null,15000);PROFIL={nom:p.nom||'',email:p.email||''};stockFill(6);if(view==='recap')render(false)}catch(e){toast('Profil non chargé : '+e.message)}
 })();
 
 

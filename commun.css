@@ -20,6 +20,7 @@ h1 { margin: 0; font-size: 20px; }
 .item b { font-size: 18px; }
 .item small { display: block; margin-top: 3px; color: var(--mute); font-size: 13px; }
 .item .attente { display: inline-block; margin-top: 6px; background: var(--warnbg); color: var(--warnink); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+.item .hl { display: inline-block; margin: 6px 0 0 6px; background: var(--okbg); color: var(--okink); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
 
 /* Visionneuse de PDF */
 #visio { max-width: 900px; margin: 0 auto; padding: 10px 12px 30px; }

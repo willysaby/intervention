@@ -59,6 +59,31 @@ function enAttente() {
   return l;
 }
 
+let horsLigneIds = [];
+async function prechargerPdf() {
+  // Telecharge en arriere-plan les PDF des commandes en cours (reseau disponible seulement), puis supprime ceux des commandes disparues
+  if (!navigator.onLine || !commandes.length || !(window.Nova && Nova.docs)) return;
+  try {
+    const cn = navigator.connection;
+    if (cn && cn.saveData) return;
+    await Nova.docs.purger(commandes.map(c => c.id));
+    const deja = await Nova.docs.ids();
+    horsLigneIds = deja.slice();
+    const a = commandes.filter(c => deja.indexOf(c.id) < 0).slice(0, 60);
+    let i = 0, ok = 0;
+    const suivant = async () => {
+      while (i < a.length && navigator.onLine) {
+        const c = a[i++];
+        try {
+          const d = await Nova.api('document', { id: c.id }, 45000);
+          if (d && d.donnees) { await Nova.docs.put(c.id, d.donnees); horsLigneIds.push(c.id); ok++; if (ok % 3 === 0) dessiner(false); }
+        } catch (e) { if (e && e.code === 'reseau') return; }
+      }
+    };
+    await Promise.all([suivant(), suivant()]);
+    if (ok) dessiner(false);
+  } catch (e) {}
+}
 function dessiner(horsLigne) {
   const filtre = Nova.norm(document.getElementById('recherche').value.trim());
   const attente = enAttente();
@@ -78,6 +103,13 @@ function dessiner(horsLigne) {
       const s = document.createElement('small');
       s.textContent = c.client;
       b.appendChild(s);
+    }
+    if (horsLigneIds.indexOf(c.id) >= 0) {
+      const h = document.createElement('span');
+      h.className = 'hl';
+      h.title = 'Bon de préparation disponible sans réseau';
+      h.textContent = '✓ hors ligne';
+      b.appendChild(h);
     }
     if (attente.indexOf(c.id) >= 0) {
       const a = document.createElement('span');
@@ -115,12 +147,14 @@ async function charger() {
   infos.textContent = 'Chargement...';
   let memo = null;
   try { memo = JSON.parse(localStorage.getItem(CLE_CACHE)); } catch (x) {}
+  try { horsLigneIds = await Nova.docs.ids(); } catch (x) {}
   if (Array.isArray(memo)) { commandes = memo.map(corrigerClient); dessiner(true); }   // liste enregistrée affichée tout de suite
   try {
     const res = await Nova.api('commandes', null, 12000);
     commandes = res.commandes.map(corrigerClient);
     try { localStorage.setItem(CLE_CACHE, JSON.stringify(commandes)); } catch (e) {}
     dessiner(false);
+    prechargerPdf();
   } catch (e) {
     if (e.code === 'reseau') {
       try {

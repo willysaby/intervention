@@ -21,6 +21,12 @@
   .rap .tx { flex: 1; min-width: 0; }
   .rap b { font-size: 17px; display: block; overflow-wrap: anywhere; }
   .rap small { display: block; margin-top: 2px; color: var(--mute); font-size: 13px; }
+  .rdv { margin: 0 0 8px; }
+  .docs { margin: -4px 4px 0; padding: 10px 10px 6px; background: var(--card); border-radius: 0 0 12px 12px; border-top: 1px dashed var(--line); display: grid; gap: 6px; }
+  .docs button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--ink); font-size: 15px; }
+  .docs button b { color: var(--vert); white-space: nowrap; }
+  .docs button span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .docs button em { font-style: normal; color: var(--mute); font-size: 13px; }
   .rap .nb { background: var(--accent-soft, rgba(14,144,98,.15)); color: var(--vert); border-radius: 999px; padding: 3px 10px; font-weight: 700; font-size: 13px; white-space: nowrap; }
 </style>
 </head>
@@ -28,7 +34,7 @@
 <div class="page" id="page">
   <div class="haut"><a href="./">← Accueil</a><h1>Historique commercial</h1></div>
   <div class="filtres">
-    <div><label for="recherche">Recherche</label><input class="champ" id="recherche" type="search" placeholder="Client, contact, site…"></div>
+    <div><label for="recherche">Recherche</label><input class="champ" id="recherche" type="search" placeholder="Client, contact, site, n° (AC 26 001)…"></div>
     <div id="blocCom" hidden><label for="fCom">Commercial</label><select class="champ" id="fCom"><option value="">Tous</option></select></div>
     <div><label for="fDu">Date : du</label><input class="champ" id="fDu" type="date"></div>
     <div><label for="fAu">au</label><input class="champ" id="fAu" type="date"></div>
@@ -43,7 +49,7 @@
 <script src="commun.js"></script>
 <script>
 const TRIS = [['date', 'Date'], ['client', 'Client'], ['commercial', 'Commercial']];
-let D = null, tri = 'date', sens = -1;
+let D = null, tri = 'date', sens = -1, ouvert = null;
 const $ = id => document.getElementById(id);
 const fmt = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : String(d || ''); };
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -56,14 +62,18 @@ function dessinerTri() {
 function dessiner() {
   if (!D) return;
   const q = Nova.norm($('recherche').value), com = $('fCom').value, du = $('fDu').value, au = $('fAu').value;
-  let l = D.rapports.filter(r => (!q || Nova.norm([r.client, r.contact, r.lieu, r.commercial].join(' ')).indexOf(q) >= 0) &&
+  let l = D.rapports.filter(r => (!q || Nova.norm([r.client, r.contact, r.lieu, r.commercial].concat((r.docs || []).map(x => x.ref + ' ' + x.type + ' ' + (x.desig || ''))).join(' ')).indexOf(q) >= 0) &&
     (!com || r.commercial === com) && (!du || r.date >= du) && (!au || r.date <= au));
   const cle = r => tri === 'client' ? Nova.norm(r.client) : tri === 'commercial' ? Nova.norm(r.commercial) : (r.date + ' ' + r.heure);
   l.sort((a, b) => { const x = cle(a), y = cle(b); return (x < y ? -1 : x > y ? 1 : 0) * sens || (a.envoye - b.envoye) * sens; });
   $('infos').textContent = l.length + ' rapport' + (l.length > 1 ? 's' : '') + (l.length !== D.rapports.length ? ' sur ' + D.rapports.length : '');
-  $('liste').innerHTML = l.length ? l.map(r => `<button class="rap" type="button" data-id="${esc(r.id)}" data-c="${esc(r.client)}"><span class="tx"><b>${esc(r.client)}</b>
+  $('liste').innerHTML = l.length ? l.map(r => {
+    const o = ouvert === r.id, dc = r.docs || [];
+    return `<div class="rdv"><button class="rap" type="button" data-id="${esc(r.id)}" aria-expanded="${o}"><span class="tx"><b>${esc(r.client)}</b>
     <small>${fmt(r.date)}${r.heure ? ' · ' + esc(r.heure) : ''}${D.admin ? ' · ' + esc(r.commercial) : ''}${r.contact ? ' · ' + esc(r.contact) : ''}${r.lieu ? ' · ' + esc(r.lieu) : ''}</small></span>
-    <span class="nb">${r.nb} relevé${r.nb > 1 ? 's' : ''}</span></button>`).join('')
+    <span class="nb">${r.nb} relevé${r.nb > 1 ? 's' : ''} ${o ? '▴' : '▾'}</span></button>` +
+    (o ? `<div class="docs">${dc.length ? dc.map(x => `<button type="button" data-doc="${esc(x.ref || '')}" data-id="${esc(r.id)}"><b>${esc(x.ref || 'PDF')}</b><span>${esc(x.type)}${x.desig ? ' — ' + esc(x.desig) : ''}${x.qte > 1 ? ' (×' + x.qte + ')' : ''}</span><em>Ouvrir</em></button>`).join('') : '<small>Aucun PDF enregistré.</small>'}</div>` : '') + '</div>';
+  }).join('')
     : '<div class="erreurPage" style="color:var(--mute);font-weight:500">Aucun rapport pour l\'instant. Chaque rapport de visite envoyé apparaît ici.</div>';
   dessinerTri();
 }
@@ -71,9 +81,9 @@ async function ouvrir(b) {
   const txt = $('infos').textContent;
   $('infos').textContent = 'Ouverture du rapport…';
   try {
-    const r = await Nova.api('releveDocument', { id: b.dataset.id }, 45000);
+    const r = await Nova.api('releveDocument', { id: b.dataset.id, ref: b.dataset.doc }, 45000);
     $('infos').textContent = txt;
-    Nova.ouvrirVisio({ donnees: r.donnees, titre: 'Rendez-vous ' + b.dataset.c });
+    Nova.ouvrirVisio({ donnees: r.donnees, titre: b.dataset.doc || 'Rapport' });
   } catch (e) { $('infos').textContent = e.message; }
 }
 async function charger() {
@@ -88,11 +98,14 @@ async function charger() {
     dessiner();
   } catch (e) { $('infos').textContent = ''; const x = $('erreur'); x.textContent = e.message; x.hidden = false; }
 }
-if (Nova.exiger('commercial')) {
+if (Nova.exiger(Nova.peut('suivi') ? 'suivi' : 'commercial')) {
   ['recherche', 'fCom', 'fDu', 'fAu'].forEach(id => $(id).addEventListener('input', dessiner));
   $('btnEff').onclick = () => { ['recherche', 'fCom', 'fDu', 'fAu'].forEach(id => $(id).value = ''); dessiner(); };
   $('tri').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (tri === t) sens = -sens; else { tri = t; sens = t === 'date' ? -1 : 1; } dessiner(); });
-  $('liste').addEventListener('click', e => { const b = e.target.closest('.rap'); if (b) ouvrir(b); });
+  $('liste').addEventListener('click', e => {
+    const d = e.target.closest('[data-doc]'); if (d) { ouvrir(d); return; }
+    const b = e.target.closest('.rap'); if (b) { ouvert = ouvert === b.dataset.id ? null : b.dataset.id; dessiner(); }
+  });
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   dessinerTri();
   charger();

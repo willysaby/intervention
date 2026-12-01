@@ -160,10 +160,12 @@ const LIB = {
   gestion: ['Gestion', 'Interventions terminées et suivi'],
   fournisseurs: ['Fournisseurs', 'Annuaire des fournisseurs'],
   distance: ['Bon à signer à distance', 'Envoyer un bon au client pour qu\'il le signe en ligne'],
+  decoupe: ['Paramètres de découpe', 'Tuile Découpe : lame, hauteur, vitesse et passes par matière (consultation ; les modifications sont proposées à un administrateur)'],
   commercial: ['Commercial', 'Relevés de rendez-vous clients : le compte rendu part à sa boîte email (à renseigner ci-dessus)'],
+  suivi: ['Suivi des rapports commerciaux', 'Consulter les rapports de tous les commerciaux (historique, tri, filtre) en lecture seule ; ne permet pas de faire de relevé (ex. ADV)'],
   admin: ['Administrateur', 'Tous les droits + gestion des utilisateurs']
 };
-const COURT = { jonction: 'Jonction', intervention: 'Intervention', nc: 'NC', achats: 'Achats', gestion: 'Gestion', fournisseurs: 'Fournisseurs', distance: 'Signature à distance', commercial: 'Commercial', admin: 'Administrateur' };
+const COURT = { jonction: 'Jonction', intervention: 'Intervention', nc: 'NC', achats: 'Achats', gestion: 'Gestion', fournisseurs: 'Fournisseurs', distance: 'Signature à distance', commercial: 'Commercial', decoupe: 'Découpe', suivi: 'Suivi rapports', admin: 'Administrateur' };
 const PRESETS = [['Technicien', ['jonction', 'intervention']], ['Gestionnaire', ['jonction', 'intervention', 'nc', 'achats', 'gestion', 'fournisseurs']], ['Administrateur', ['admin']]];
 let DROITS = [], donnees = null, courant = null, droitsEd = [], modifie = false, codeVisible = false;
 const el = id => document.getElementById(id);

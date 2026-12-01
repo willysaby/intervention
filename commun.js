@@ -277,6 +277,45 @@
   }
 
   // options : { id, titre, action: { texte, fn }, surDocument(octets) }
+  // ---- Copies locales des PDF de commandes (IndexedDB) : le bon de preparation s'ouvre meme sans reseau ----
+  const DOCS = (function () {
+    let bd = null;
+    function ouvrir() {
+      if (bd) return bd;
+      bd = new Promise(function (ok, ko) {
+        try {
+          const r = indexedDB.open('novaDocs', 1);
+          r.onupgradeneeded = function () { r.result.createObjectStore('docs'); };
+          r.onsuccess = function () { ok(r.result); };
+          r.onerror = function () { ko(r.error); };
+        } catch (e) { ko(e); }
+      });
+      return bd;
+    }
+    function op(mode, f) {
+      return ouvrir().then(function (db) {
+        return new Promise(function (ok, ko) {
+          const t = db.transaction('docs', mode), s = t.objectStore('docs');
+          const r = f(s);
+          t.oncomplete = function () { ok(r && r.result); };
+          t.onerror = t.onabort = function () { ko(t.error); };
+        });
+      });
+    }
+    return {
+      get: function (id) { return op('readonly', function (s) { return s.get(id); }).catch(function () { return null; }); },
+      put: function (id, donnees) { return op('readwrite', function (s) { return s.put({ donnees: donnees, le: Date.now() }, id); }).catch(function () {}); },
+      ids: function () { return op('readonly', function (s) { return s.getAllKeys(); }).then(function (k) { return k || []; }).catch(function () { return []; }); },
+      purger: function (garder) {
+        return op('readonly', function (s) { return s.getAllKeys(); }).then(function (cles) {
+          const a = (cles || []).filter(function (k) { return garder.indexOf(k) < 0; });
+          if (!a.length) return;
+          return op('readwrite', function (s) { a.forEach(function (k) { s.delete(k); }); });
+        }).catch(function () {});
+      }
+    };
+  })();
+
   async function ouvrirVisio(o) {
     const v = construireVisio();
     defilement = window.pageYOffset || 0;
@@ -299,7 +338,16 @@
     ouvrir.hidden = true;
     info.textContent = 'Chargement du document...';
     try {
-      const doc = o.donnees ? { donnees: o.donnees } : await api('document', { id: o.id }, 45000);
+      let doc = null;
+      if (o.donnees) doc = { donnees: o.donnees };
+      else {
+        const copie = await DOCS.get(o.id);   // copie locale d'abord : instantané, et sans reseau
+        if (copie && copie.donnees) { doc = { donnees: copie.donnees }; info.textContent = 'Chargement du document...'; }
+        else {
+          doc = await api('document', { id: o.id }, 45000);
+          if (doc && doc.donnees) DOCS.put(o.id, doc.donnees);
+        }
+      }
       if (moi !== jeton) return;
       const bytes = octets(doc.donnees);
       if (o.surDocument) { try { o.surDocument(bytes.slice(0)); } catch (e) {} }   // copie : l'affichage du PDF vide l'original
@@ -320,6 +368,6 @@
 
   window.Nova = {
     RANG: RANG, LIBELLES: LIBELLES, session: session, api: api, norm: norm, cleCommande: cleCommande,
-    peut: peut, appareil: appareil, bloquer: bloquer, exiger: exiger, ouvrirVisio: ouvrirVisio, extraireContact: extraireContact, envoyerOuGarder: envoyerOuGarder, viderFile: viderFile, lireFile: lireFile, retirerDeFile: retirerDeFile, garderEnFile: garderEnFile, contactDepuisLignes: contactDepuisLignes, urlApi: urlApi
+    peut: peut, appareil: appareil, bloquer: bloquer, exiger: exiger, ouvrirVisio: ouvrirVisio, docs: DOCS, extraireContact: extraireContact, envoyerOuGarder: envoyerOuGarder, viderFile: viderFile, lireFile: lireFile, retirerDeFile: retirerDeFile, garderEnFile: garderEnFile, contactDepuisLignes: contactDepuisLignes, urlApi: urlApi
   };
 })();

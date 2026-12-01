@@ -34,3 +34,8 @@ body > .enteteApp { flex: none; }
 .migBloc .migCarte h2 { margin: 0 0 10px; font-size: 22px; color: var(--koink); }
 .migBloc .migCarte small { display: block; margin-top: 12px; color: var(--mute); font-size: 13px; }
 .migBloc .migBoutons a.plein { background: var(--koink); color: var(--kobg); border-color: var(--koink); }
+
+/* Bandeau « Mise à jour disponible » */
+.majBandeau { position: fixed; left: 10px; right: 10px; top: calc(8px + env(safe-area-inset-top)); z-index: 80; display: block; text-align: left; font: inherit; cursor: pointer; background: #0e9062; color: #fff; border: 0; border-radius: 14px; padding: 12px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.35); max-width: 520px; margin: 0 auto; }
+.majBandeau b { display: block; font-size: 16px; }
+.majBandeau span { display: block; font-size: 14px; opacity: .95; }

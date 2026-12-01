@@ -57,7 +57,7 @@
   const SOUS_TITRES = { accueil: 'Les interventions Novafit', jonction: 'Paramètres de jonction', bon: 'Bon d\'intervention vierge',
     commandes: 'Bon d\'intervention de commande', finies: 'Interventions finies', inter: 'Interventions', achats: 'Achats fournisseurs', nc: 'Non-conformités' };
 
-  const TITRES_PAGES = { 'maintenance.html': 'Maintenance', 'releve.html': 'Relevé commercial', 'historique-commercial.html': 'Historique commercial', 'nc.html': 'Non-conformités', 'nc-ajout.html': 'Ajouter une non-conformité', 'achats.html': 'Achats fournisseurs', 'achat-nouveau.html': 'Nouvelle commande', 'fournisseurs.html': 'Annuaire des fournisseurs', 'utilisateurs.html': 'Utilisateurs et droits' };
+  const TITRES_PAGES = { 'maintenance.html': 'Maintenance', 'releve.html': 'Relevé commercial', 'decoupe.html': 'Paramètres de découpe', 'historique-commercial.html': 'Historique commercial', 'nc.html': 'Non-conformités', 'nc-ajout.html': 'Ajouter une non-conformité', 'achats.html': 'Achats fournisseurs', 'achat-nouveau.html': 'Nouvelle commande', 'fournisseurs.html': 'Annuaire des fournisseurs', 'utilisateurs.html': 'Utilisateurs et droits' };
   function fichierCourant() { return decodeURIComponent(location.pathname.split('/').pop()); }
   function ongletActif() {
     const f = fichierCourant();
@@ -178,4 +178,23 @@
 
   window.Shell = { svg: svg };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+})();
+
+/* Mise à jour de l'application : dès qu'une nouvelle version est prête, un bandeau propose de recharger (rien n'est rechargé de force). */
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  var avait = !!navigator.serviceWorker.controller, montre = false;
+  function bandeau() {
+    if (montre || !document.body) return;
+    montre = true;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'majBandeau';
+    b.innerHTML = '<b>Mise à jour disponible</b><span>Touchez ici pour recharger l\'application</span>';
+    b.onclick = function () { b.disabled = true; b.querySelector('span').textContent = 'Rechargement…'; location.reload(); };
+    document.body.appendChild(b);
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', function () { if (avait) bandeau(); avait = true; });
+  function verifier() { try { navigator.serviceWorker.getRegistration().then(function (r) { if (r) r.update().catch(function () {}); }); } catch (e) {} }
+  window.addEventListener('load', function () { setTimeout(verifier, 1500); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') verifier(); });
 })();

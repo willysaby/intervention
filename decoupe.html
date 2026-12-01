@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="shell.css">
+<meta name="theme-color" content="#0e9062">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Paramètres de découpe</title>
+<style>
+:root{--acc:#0e7a52;--hot:#c8501e;--btnink:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="clair"]){--acc:#3fd488;--hot:#f0895a;--btnink:#0d1512}}
+:root[data-theme="sombre"]{--acc:#3fd488;--hot:#f0895a;--btnink:#0d1512}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+#etat{font-size:13px;color:var(--mute);margin:0 2px 10px}
+main{flex:1;overflow-y:auto;padding:14px max(14px,calc((100vw - 1040px)/2)) 90px}
+section{display:none}section.on{display:block}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+select,input,textarea{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.carte{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:8px;padding:12px 14px;margin-top:12px}
+.carte h2{margin:0 0 8px;font-size:19px}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.grille div span{display:block;font-size:12px;color:var(--mute)}
+.grille div b{font-size:20px;color:var(--hot)}
+.grille .pleine{grid-column:1/-1}
+.grille .pleine b{font-size:16px;color:var(--ink);font-weight:500}
+.pied{margin-top:8px;font-size:12px;color:var(--mute)}
+.tableau{overflow-x:auto;margin-top:12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:14px;white-space:nowrap}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{position:sticky;top:0;background:var(--bg);font-weight:650}
+tr[data-id]{cursor:pointer}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{width:100%;margin-top:18px;padding:14px;border:0;border-radius:8px;background:var(--acc);color:var(--btnink);font:inherit;font-weight:650}
+.btn:disabled{opacity:.45}
+.btn.sec{background:none;color:var(--acc);border:1px solid var(--line)}
+.btn.sup{background:var(--hot);color:#fff}
+.msg{margin-top:12px;padding:10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:14px}
+dialog{width:min(92vw,520px);max-height:92vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:14px}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+#sugg{display:none;max-height:45vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);margin-top:4px}
+#sugg button{display:block;width:100%;text-align:left;padding:13px 12px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink)}
+.vide{color:var(--mute);margin-top:24px;text-align:center}
+.prop{margin-top:12px;padding:12px;border:2px solid #e0b100;border-radius:12px;background:var(--card)}
+.prop h3{margin:0 0 6px;font-size:16px}.prop .qui{font-size:12px;color:var(--mute);margin-bottom:8px}
+.prop table{width:100%;font-size:14px;white-space:normal}.prop td,.prop th{padding:4px 6px}
+.prop .chg{background:var(--warnbg,#fff3cd);color:var(--warnink,#5c4400);font-weight:650}
+.prop .anc{text-decoration:line-through;color:var(--mute)}
+.prop .acts{display:flex;gap:8px;margin-top:10px}.prop .acts .btn{margin-top:0;padding:11px 6px}
+.navpast{background:#e0b100;color:#3a2c00;border-radius:999px;font-size:11px;font-weight:800;padding:1px 6px;margin-left:4px}
+</style>
+</head>
+<body>
+<main>
+  <div id="etat">Chargement…</div>
+  <section id="s-rech" class="on">
+    <label for="matiere">Matière</label>
+    <input id="matiere" type="search" placeholder="Tape les premières lettres…" autocomplete="off">
+    <div id="sugg"></div>
+    <div id="resultats"></div>
+  </section>
+  <section id="s-base">
+    <input id="filtre" type="search" placeholder="Filtrer (matière, lame, commentaire…)">
+    <div class="tableau"><table id="table"></table></div>
+    <p class="pied" id="compte"></p>
+    <p class="pied">Touche une ligne pour la corriger. <a id="lienSheet" href="#" target="_blank" rel="noopener" hidden>Ouvrir le fichier Sheet</a></p>
+  </section>
+  <section id="s-ajout">
+    <div id="hors" class="msg" hidden></div>
+    <label for="f-m">Matière</label><input id="f-m" list="l-m" autocomplete="off">
+    <datalist id="l-m"></datalist>
+    <div class="row2">
+      <div><label for="f-l">Lame (n°)</label><input id="f-l" inputmode="decimal"></div>
+      <div><label for="f-h">Hauteur de lame</label><input id="f-h" inputmode="decimal"></div>
+      <div><label for="f-ht">Hauteur théorique + valeur</label><input id="f-ht" inputmode="decimal"></div>
+      <div><label for="f-v">Vitesse de coupe</label><input id="f-v" inputmode="decimal"></div>
+      <div><label for="f-p">Nombre de passes</label><input id="f-p" inputmode="decimal"></div>
+      <div><label for="f-lu">Lubrification</label><select id="f-lu"><option>Oui</option><option>Non</option></select></div>
+    </div>
+    <label for="f-c">Commentaire</label><textarea id="f-c" rows="3"></textarea>
+    <button class="btn" id="envoyer" type="button">Enregistrer</button>
+    <div id="retour" class="msg" hidden></div>
+  </section>
+  <section id="s-prop">
+    <p class="pied" style="margin-top:0">Propositions envoyées par l’équipe : rien n’est enregistré dans la base tant qu’un administrateur ne les a pas validées.</p>
+    <div id="listeProp"></div>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<nav class="barreOnglets">
+  <button type="button" data-s="s-rech" class="on"><span data-ic="search"></span><span>Recherche</span></button>
+  <button type="button" data-s="s-base"><span data-ic="list"></span><span>Base</span></button>
+  <a href="./" id="navAccueil"><span data-ic="home"></span><span>Accueil</span></a>
+  <button type="button" data-s="s-ajout"><span data-ic="plus"></span><span id="libAjout">Ajout</span></button>
+  <button type="button" data-s="s-prop" id="navProp" hidden><span data-ic="list"></span><span>À valider<span class="navpast" id="navPast" hidden></span></span></button>
+</nav>
+<script src="config.js"></script>
+<script src="commun.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const vide = v => (v === "" || v == null) ? "—" : esc(v);
+const tri = (a, b) => String(a).localeCompare(String(b), "fr", {numeric:true, sensitivity:"base"});
+const CH = [["m","Matière"],["l","Lame (n°)"],["h","Hauteur de lame"],["ht","Hauteur théorique + valeur"],["v","Vitesse de coupe"],["p","Nombre de passes"],["lu","Lubrification"],["c","Commentaire"]];
+const CLE_CACHE = "decoupeCache";
+let URL_SHEET = "", rows = [], ADMIN = false, PROPS = [], maj = "", edId = null;
+try { const c = JSON.parse(localStorage.getItem(CLE_CACHE) || "null"); if (c) { rows = c.rows; ADMIN = !!c.admin; maj = c.maj; } } catch (e) {}
+
+function etat(txt) {
+  const off = !navigator.onLine;
+  $("#etat").textContent = txt || ((off ? "Hors ligne · " : "") + (maj ? "Dernière mise à jour : " + maj : "Base non synchronisée"));
+  $("#etat").style.color = off ? "var(--hot)" : "";
+  $("#envoyer").disabled = off;
+  $("#envoyer").textContent = ADMIN ? "Enregistrer" : "Proposer cette ligne";
+  $("#libAjout").textContent = ADMIN ? "Ajout" : "Proposer";
+  $("#hors").hidden = ADMIN && !off;
+  $("#hors").textContent = off ? "Connexion requise pour enregistrer." : "Tu n’es pas administrateur : ta ligne sera envoyée comme proposition et validée par un administrateur.";
+  $("#navProp").hidden = !ADMIN;
+  const ls = $("#lienSheet"); if (ls) { ls.hidden = !(ADMIN && URL_SHEET); if (URL_SHEET) ls.href = URL_SHEET; }
+}
+async function synchro() {
+  etat();
+  if (!navigator.onLine) return;
+  try {
+    const j = await Nova.api("decoupeLire", null, 20000);
+    rows = j.rows; ADMIN = !!j.admin;
+    maj = new Date().toLocaleString("fr-FR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+    try { localStorage.setItem(CLE_CACHE, JSON.stringify({rows, admin: ADMIN, maj})); } catch (e) {}
+    try { localStorage.setItem("decoupeResume", JSON.stringify({nbProp: j.nbProp || 0})); } catch (e) {}
+    URL_SHEET = j.url || "";
+    if (ADMIN) chargerProps();
+  } catch (e) { etat("Lecture impossible : " + e.message + (rows.length ? " (copie locale affichée)" : "")); rendre(); return; }
+  etat(); rendre();
+}
+function rendre() {
+  const mats = [...new Set(rows.map(r => r.m))].sort(tri);
+  $("#l-m").innerHTML = mats.map(m => `<option value="${esc(m)}">`).join("");
+  cartes(); tableau();
+}
+function carte(r) {
+  return `<div class="carte" data-id="${esc(r.id)}"><h2>${esc(r.m)}</h2><div class="grille">
+    <div><span>Lame (n°)</span><b>${vide(r.l)}</b></div>
+    <div><span>Hauteur de lame</span><b>${vide(r.h)}</b></div>
+    <div><span>Hauteur théorique + valeur</span><b>${vide(r.ht)}</b></div>
+    <div><span>Vitesse de coupe</span><b>${vide(r.v)}</b></div>
+    <div><span>Nombre de passes</span><b>${vide(r.p)}</b></div>
+    <div><span>Lubrification</span><b>${vide(r.lu)}</b></div>
+    <div class="pleine"><span>Commentaire</span><b>${vide(r.c)}</b></div></div></div>`;
+}
+function cartes() {
+  const v = $("#matiere").value.trim().toLowerCase(), out = $("#resultats");
+  if (!v) { out.innerHTML = '<p class="vide">Tape les premières lettres d’une matière.</p>'; return; }
+  const l = rows.filter(r => String(r.m).toLowerCase().includes(v)).sort((a, b) => tri(a.m, b.m));
+  out.innerHTML = l.length ? l.map(carte).join("") : '<p class="vide">Aucune matière ne correspond à « ' + esc(v) + " ».</p>";
+}
+function suggerer() {
+  const v = $("#matiere").value.trim().toLowerCase(), b = $("#sugg");
+  const l = [...new Set(rows.map(r => r.m))].filter(m => String(m).toLowerCase().startsWith(v)).sort(tri);
+  b.innerHTML = v && l.length ? l.map(m => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join("") : "";
+  b.style.display = v && l.length ? "block" : "none";
+}
+function tableau() {
+  const q = $("#filtre").value.toLowerCase().trim();
+  const l = rows.filter(r => !q || [r.m, r.l, r.c].join(" ").toLowerCase().includes(q)).sort((a, b) => tri(a.m, b.m));
+  $("#table").innerHTML = "<tr><th>Matière</th><th>Lame</th><th>Haut. lame</th><th>Haut. théo. + valeur</th><th>Vitesse</th><th>Passes</th><th>Lubrif.</th><th>Commentaire</th></tr>" +
+    l.map(r => `<tr data-id="${esc(r.id)}"><td>${vide(r.m)}</td><td>${vide(r.l)}</td><td>${vide(r.h)}</td><td>${vide(r.ht)}</td><td>${vide(r.v)}</td><td>${vide(r.p)}</td><td>${vide(r.lu)}</td><td>${vide(r.c)}</td></tr>`).join("");
+  $("#compte").textContent = l.length + " ligne" + (l.length > 1 ? "s" : "");
+}
+function lire(prefixe) { const d = {}; CH.forEach(([k]) => d[k] = $("#" + prefixe + k).value.trim()); return d; }
+
+async function envoyer() {
+  const d = lire("f-"), r = $("#retour");
+  r.hidden = false;
+  if (!d.m) { r.textContent = "La matière est obligatoire."; return; }
+  r.textContent = "Envoi…"; $("#envoyer").disabled = true;
+  try {
+    if (ADMIN) await Nova.api("decoupeEcrire", {data: d}, 30000);
+    else await Nova.api("decoupePropose", {prop: {type: "nouveau", nouveau: d}}, 30000);
+    CH.forEach(([k]) => $("#f-" + k).value = k === "lu" ? "Oui" : "");
+    r.textContent = ADMIN ? "Ligne enregistrée." : "Proposition envoyée : un administrateur va l’examiner.";
+    if (ADMIN) await synchro();
+  } catch (e) { r.textContent = "Échec : " + e.message; }
+  $("#envoyer").disabled = !navigator.onLine;
+}
+function editer(id) {
+  if (!navigator.onLine) { alert("Connexion requise pour corriger une ligne."); return; }
+  const r = rows.find(x => x.id === id); if (!r) return;
+  edId = id;
+  $("#dlg").innerHTML = "<h2 style='margin:0 0 4px;font-size:18px'>Corriger la ligne</h2>" +
+    CH.map(([k, l]) => `<label for="e-${k}">${l}</label>` + (k === "c" ? `<textarea id="e-${k}" rows="3"></textarea>` : k === "lu" ? `<select id="e-lu"><option>Oui</option><option>Non</option></select>` : `<input id="e-${k}">`)).join("") +
+    '<button class="btn" id="e-ok" type="button">' + (ADMIN ? "Enregistrer la correction" : "Proposer cette modification") + '</button>' +
+    (ADMIN ? '<button class="btn sup" id="e-sup" type="button">Supprimer la ligne</button>' : "") +
+    '<button class="btn sec" id="e-non" type="button">Annuler</button><div id="e-retour" class="pied"></div>';
+  CH.forEach(([k]) => $("#e-" + k).value = r[k] ?? "");
+  $("#e-ok").onclick = () => corriger(false);
+  if (ADMIN) $("#e-sup").onclick = () => corriger(true);
+  $("#e-non").onclick = () => $("#dlg").close();
+  $("#dlg").showModal();
+}
+async function corriger(suppr) {
+  const r = rows.find(x => x.id === edId), info = $("#e-retour"), d = lire("e-");
+  if (!suppr && !d.m) { info.textContent = "La matière est obligatoire."; return; }
+  if (!ADMIN && CH.every(([k]) => String(r[k] ?? "").trim() === d[k])) { info.textContent = "Rien n’a changé."; return; }
+  if (suppr && !confirm("Supprimer définitivement cette ligne ?")) return;
+  info.textContent = "Enregistrement…";
+  try {
+    if (ADMIN) await Nova.api("decoupeEcrire", {id: edId, data: d, suppr: !!suppr}, 30000);
+    else await Nova.api("decoupePropose", {prop: {type: "modif", id: edId, nouveau: d}}, 30000);
+    $("#dlg").close();
+    if (!ADMIN) alert("Proposition envoyée : un administrateur va l’examiner.");
+    else await synchro();
+  } catch (e) { info.textContent = "Échec : " + e.message; }
+}
+
+/* ---------- Propositions (administrateur) ---------- */
+function ligneProp(p) {
+  const n = p.nouveau || {}, a = p.ancien || {};
+  const lignes = CH.map(([k, l]) => {
+    const change = p.type === "modif" && String(a[k] ?? "") !== String(n[k] ?? "");
+    return `<tr><th>${l}</th><td class="${change ? "chg" : ""}">${p.type === "modif" && change ? `<span class="anc">${vide(a[k])}</span> → ` : ""}${vide(n[k])}</td></tr>`;
+  }).join("");
+  return `<div class="prop" data-id="${esc(p.id)}"><h3>${p.type === "modif" ? "Modification" : "Nouvelle ligne"} : ${esc(n.m)}</h3>
+    <div class="qui">Proposé par ${esc(p.auteur)}</div><table>${lignes}</table>
+    <div class="acts"><button class="btn" data-a="ok" type="button">Valider</button><button class="btn sec" data-a="cor" type="button">Modifier</button><button class="btn sup" data-a="no" type="button">Refuser</button></div><div class="pied" data-r></div></div>`;
+}
+function dessinerProps(msg) {
+  $("#listeProp").innerHTML = (msg ? '<div class="msg">' + esc(msg) + "</div>" : "") + (PROPS.length ? PROPS.map(ligneProp).join("") : '<p class="vide">Aucune proposition en attente.</p>');
+  const nb = $("#navPast"); nb.hidden = !PROPS.length; nb.textContent = PROPS.length;
+  try { localStorage.setItem("decoupeResume", JSON.stringify({nbProp: PROPS.length})); } catch (e) {}
+}
+async function chargerProps(msg) {
+  if (!ADMIN || !navigator.onLine) return;
+  try { PROPS = (await Nova.api("decoupePropositions", null, 15000)).propositions || []; dessinerProps(msg); } catch (e) {}
+}
+$("#listeProp").onclick = async e => {
+  const b = e.target.closest("button[data-a]"); if (!b) return;
+  const box = b.closest(".prop"), id = box.dataset.id, ok = b.dataset.a === "ok";
+  if (b.dataset.a === "cor") { corrigerProp(id); return; }
+  traiter(id, ok, undefined, box);
+};
+function corrigerProp(id) {
+  const p = PROPS.find(x => x.id === id); if (!p) return;
+  $("#dlg").innerHTML = "<h2 style='margin:0 0 4px;font-size:18px'>Modifier avant de valider</h2>" +
+    CH.map(([k, l]) => `<label for="e-${k}">${l}</label>` + (k === "c" ? `<textarea id="e-${k}" rows="3"></textarea>` : k === "lu" ? `<select id="e-lu"><option>Oui</option><option>Non</option></select>` : `<input id="e-${k}">`)).join("") +
+    '<button class="btn" id="e-ok" type="button">Valider avec ces modifications</button><button class="btn sec" id="e-non" type="button">Annuler</button><div id="e-retour" class="pied"></div>';
+  CH.forEach(([k]) => $("#e-" + k).value = (p.nouveau || {})[k] ?? "");
+  $("#e-non").onclick = () => $("#dlg").close();
+  $("#e-ok").onclick = () => { const d = lire("e-"); if (!d.m) { $("#e-retour").textContent = "La matière est obligatoire."; return; } $("#dlg").close(); traiter(id, true, d); };
+  $("#dlg").showModal();
+}
+async function traiter(id, ok, data, box) {
+  box = box || document.querySelector('.prop[data-id="' + id + '"]');
+  if (box) box.querySelector("[data-r]").textContent = "Traitement…";
+  try { await Nova.api("decoupeTraiter", {id, accepter: ok, data}, 30000); await synchro(); await chargerProps(ok ? "Ligne validée." : "Proposition refusée."); }
+  catch (x) { if (box) box.querySelector("[data-r]").textContent = x.message; }
+}
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
+  b.classList.add("on"); $("#" + b.dataset.s).classList.add("on");
+});
+$("#matiere").oninput = () => { suggerer(); cartes(); };
+$("#matiere").onfocus = e => { e.target.select(); suggerer(); };
+$("#matiere").onkeydown = e => { if (e.key === "Enter") { $("#sugg").style.display = "none"; e.target.blur(); } };
+$("#sugg").onclick = e => { const b = e.target.closest("button[data-m]"); if (!b) return; $("#matiere").value = b.dataset.m; $("#sugg").style.display = "none"; cartes(); };
+document.addEventListener("click", e => { if (!e.target.closest("#matiere, #sugg")) $("#sugg").style.display = "none"; });
+$("#filtre").oninput = tableau;
+$("#envoyer").onclick = envoyer;
+$("#table").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr) editer(tr.dataset.id); };
+addEventListener("online", synchro);
+addEventListener("offline", () => etat());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) synchro(); });
+if (Nova.exiger("decoupe")) {
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+  rendre(); etat(); synchro();
+}
+</script>
+<script src="shell.js"></script>
+</body>
+</html>

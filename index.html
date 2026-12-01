@@ -113,6 +113,10 @@
       <h2>Jonction</h2>
       <a class="gros" id="btnJonc" href="jonction.html"><div class="pic" id="icJonc"></div><div class="tx"><b>Fiche de jonction</b><span>Réglage et contrôle des jonctions</span></div><span class="pastille" id="pastilleJonc" hidden></span><span class="fl" id="flJonc"></span></a>
     </section>
+    <section class="section" id="secDec" hidden>
+      <h2>Découpe</h2>
+      <a class="gros" id="btnDec" href="decoupe.html"><div class="pic" id="icDec"></div><div class="tx"><b>Paramètres de découpe</b><span id="sousDec">Lame, hauteur, vitesse, passes par matière</span></div><span class="fl" id="flDec"></span><span class="pastille" id="pastilleDec" hidden></span></a>
+    </section>
     <section class="section" id="secInter">
       <h2>Intervention</h2>
       <a class="gros" id="btnInter" href="commandes.html"><div class="pic" id="icInter"></div><div class="tx"><b>Bon d'intervention</b><span id="txtInter">Vierge ou depuis une commande</span></div><span class="pastille" id="pastilleCmd" hidden></span></a>
@@ -123,8 +127,8 @@
     </section>
     <section class="section" id="secComm" hidden>
       <h2>Commercial</h2>
-      <a class="gros" id="btnComm" href="releve.html"><div class="pic" id="icComm"></div><div class="tx"><b>Relevé commercial</b><span>Rendez-vous client : relevés, photos, compte rendu par mail</span></div><span class="fl" id="flComm"></span><span class="pastille" id="pastilleComm" hidden></span></a>
-      <a class="gros" id="btnHistComm" href="historique-commercial.html"><div class="pic" id="icHistComm"></div><div class="tx"><b>Historique commercial</b><span>Mes rapports de visite envoyés</span></div><span class="fl" id="flHistComm"></span></a>
+      <a class="gros" id="btnComm" href="releve.html"><div class="pic" id="icComm"></div><div class="tx"><b>Relevé commercial</b><span id="sousComm">Rendez-vous client : relevés, photos, compte rendu par mail</span></div><span class="fl" id="flComm"></span><span class="pastille" id="pastilleComm" hidden></span></a>
+      <a class="gros" id="btnHistComm" href="historique-commercial.html"><div class="pic" id="icHistComm"></div><div class="tx"><b>Historique commercial</b><span id="sousHistComm">Mes rapports de visite envoyés</span></div><span class="fl" id="flHistComm"></span></a>
     </section>
     <section class="section" id="secNc" hidden>
       <h2>Non-conformités</h2>
@@ -281,6 +285,7 @@ function dessiner() {
   const modulesVisibles = MODULES.filter(m => peut(m.droit));
   const aGroupe = g => modulesVisibles.some(m => m.groupe === g);
   document.getElementById('secJonc').hidden = !peut('jonction');
+  document.getElementById('secDec').hidden = !peut('decoupe');
   document.getElementById('secInter').hidden = !(peut('intervention') || peut('distance') || aGroupe('inter'));
   document.getElementById('btnDist').hidden = !peut('distance');
   document.getElementById('icDist').innerHTML = Shell.svg('pen', 30);
@@ -289,25 +294,20 @@ function dessiner() {
   document.getElementById('icMaint').innerHTML = Shell.svg('wrench', 30);
   document.getElementById('flMaint').innerHTML = Shell.svg('chevron', 24);
   document.getElementById('icJonc').innerHTML = Shell.svg('sliders', 30);
+  document.getElementById('icDec').innerHTML = Shell.svg('wrench', 30);
+  document.getElementById('flDec').innerHTML = Shell.svg('chevron', 24);
+  majDec(); chargerDec();
   document.getElementById('flJonc').innerHTML = Shell.svg('chevron', 24);
   document.getElementById('icInter').innerHTML = Shell.svg('wrench', 30);
   document.getElementById('indicateurs').hidden = !peut('intervention');
-  document.getElementById('secComm').hidden = !peut('commercial');
+  document.getElementById('secComm').hidden = !(peut('commercial') || peut('suivi'));
+  document.getElementById('btnComm').hidden = !peut('commercial');
+  document.getElementById('sousHistComm').textContent = (peut('admin') || peut('suivi')) ? 'Les rapports de visite de tous les commerciaux' : 'Mes rapports de visite envoyés';
   document.getElementById('icComm').innerHTML = Shell.svg('clipboard', 30);
   document.getElementById('flComm').innerHTML = Shell.svg('chevron', 24);
   document.getElementById('icHistComm').innerHTML = Shell.svg('check', 30);
   document.getElementById('flHistComm').innerHTML = Shell.svg('chevron', 24);
-  try {
-    let nb = 0;
-    const cur = JSON.parse(localStorage.getItem('releve-commercial-v2') || 'null');
-    if (cur && (cur.started || (cur.items && cur.items.length) || (cur.rdv && String(cur.rdv.client || '').trim()))) nb++;
-    const att = JSON.parse(localStorage.getItem('releve-commercial-attente') || '[]');
-    if (Array.isArray(att)) nb += att.length;
-    const bc = document.getElementById('btnComm'), pc = document.getElementById('pastilleComm');
-    bc.classList.toggle('jaune', nb > 0);
-    pc.hidden = !(nb > 0); pc.textContent = String(nb);
-    document.getElementById('flComm').hidden = nb > 0;
-  } catch (e) {}
+  majComm();
   document.getElementById('secNc').hidden = !peut('nc');
   document.getElementById('secAch').hidden = !peut('achats');
   document.getElementById('secFour').hidden = !peut('fournisseurs');
@@ -365,6 +365,43 @@ async function chargerDistance() {
     majDistance();
   } catch (e) {}
 }
+function majDec() {
+  const btn = document.getElementById('btnDec');
+  if (!btn || !peut('decoupe')) return;
+  let nb = 0;
+  try { nb = (JSON.parse(localStorage.getItem('decoupeResume')) || {}).nbProp || 0; } catch (e) {}
+  if (!peut('admin')) nb = 0;
+  btn.classList.toggle('jaune', nb > 0);
+  const pc = document.getElementById('pastilleDec');
+  pc.hidden = !(nb > 0); pc.textContent = String(nb);
+  document.getElementById('flDec').hidden = nb > 0;
+  document.getElementById('sousDec').textContent = nb > 0
+    ? 'Attention : ' + nb + (nb > 1 ? ' propositions ont été faites' : ' proposition a été faite') + ' : à valider, refuser ou modifier'
+    : 'Lame, hauteur, vitesse, passes par matière';
+}
+async function chargerDec() {
+  if (!peut('decoupe') || !peut('admin') || !navigator.onLine) return;
+  try {
+    const r = await Nova.api('decoupeResume', null, 10000);
+    localStorage.setItem('decoupeResume', JSON.stringify({ nbProp: r.nbProp }));
+    majDec();
+  } catch (e) {}
+}
+function majComm() {
+  try {
+    let nb = 0;
+    const cur = JSON.parse(localStorage.getItem('releve-commercial-v2') || 'null');
+    if (cur && (cur.started || (cur.items && cur.items.length) || (cur.rdv && String(cur.rdv.client || '').trim()))) nb++;
+    const att = JSON.parse(localStorage.getItem('releve-commercial-attente') || '[]');
+    if (Array.isArray(att)) nb += att.length;
+    nb += Nova.lireFile().filter(x => x.action === 'releveEnvoyer').length;
+    const bc = document.getElementById('btnComm'), pc = document.getElementById('pastilleComm');
+    bc.classList.toggle('jaune', nb > 0);
+    pc.hidden = !(nb > 0); pc.textContent = String(nb);
+    document.getElementById('flComm').hidden = nb > 0;
+    if (nb > 0) document.getElementById('sousComm').textContent = nb + ' rapport' + (nb > 1 ? 's' : '') + ' pas encore envoyé' + (nb > 1 ? 's' : '') + ' : à terminer ou à renvoyer';
+  } catch (e) {}
+}
 function majAttente(message) {
   if (message !== undefined) messageAtt = message;
   const n = nbAttente();
@@ -381,7 +418,7 @@ function majAttente(message) {
   pan.innerHTML = '';
   const t = document.createElement('div');
   t.className = 'msg';
-  t.textContent = messageAtt || (err ? 'Refusé : ' + err.erreur : n + (n > 1 ? ' envois sont gardés sur l\'appareil (bons, NC, achats, fournisseurs).' : ' envoi est gardé sur l\'appareil (bon, NC, achat ou fournisseur).'));
+  t.textContent = messageAtt || (err ? 'Refusé : ' + err.erreur : n + (n > 1 ? ' envois sont gardés sur l\'appareil (bons, rapports, NC, achats, fournisseurs).' : ' envoi est gardé sur l\'appareil (bon, rapport, NC, achat ou fournisseur).'));
   pan.appendChild(t);
   if (n > 0 && !envoiEnCours) {
     const b = document.createElement('button');
@@ -396,7 +433,7 @@ function majAttente(message) {
 document.getElementById('btnInter').addEventListener('click', e => {
   if (nbAttente() > 0 && !panneauOuvert) { e.preventDefault(); panneauOuvert = true; majAttente(); }
 });
-document.addEventListener('nova:file', () => { majAttente(); majDistance(); chargerDistance(); });
+document.addEventListener('nova:file', () => { majAttente(); try { majComm(); } catch (e) {} majDistance(); chargerDistance(); });
 async function envoyerTout() {
   if (envoiEnCours) return;
   if (!navigator.onLine) { majAttente('Hors ligne : les envois restent sur l\'appareil.'); return; }
