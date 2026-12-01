@@ -541,12 +541,40 @@ const brideFields = n => [
   {k:`b${n}_nb`,label:brideLbl(n,'nombre de trous'),kind:'num',when:f=>n===1||brideSep(f)},
   {k:`b${n}_dt`,label:brideLbl(n,'Ø des trous'),kind:'num',unit:'mm',when:f=>n===1||brideSep(f)},
   {k:`b${n}_pcd`,label:f=>brideLbl(n,f.forme==='Rectangulaire'?'entraxe des trous (précision)':'Ø de position des trous')(f),kind:'text',opt:true,ph:'optionnel',when:f=>n===1||brideSep(f)}];
+const NBB=f=>f.brides==='Deux'?2:f.brides==='Une'?1:0;
+// Manchette sans bride : vue isométrique (cylindre creux ou boîte creuse)
+function isoManchette(f,rect){
+  let s=MK;
+  if(!rect){
+    const cx=200,cy=112,rx=72,ry=26,h=108;
+    s+=`<path d="M${cx-rx},${cy} V${cy+h} A${rx},${ry} 0 0 0 ${cx+rx},${cy+h} V${cy}" class="part2"/>`;
+    s+=`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" class="part"/><ellipse cx="${cx}" cy="${cy}" rx="${rx-8}" ry="${ry-4}" class="thin"/>`;
+    s+=`<line x1="${cx}" y1="${cy-ry-24}" x2="${cx}" y2="${cy+h+ry+14}" class="axis"/>`;
+    s+=D(cx-rx,cy,cx+rx,cy);
+    s+=L(cx+rx,cy,318,cy,'ext')+L(cx+rx,cy+h,318,cy+h,'ext')+D(310,cy,310,cy+h);
+    return s;
+  }
+  const P0=[200,170],a=[88,-44],b=[-62,-31],h=90;
+  const pt=(u,v,dz)=>[P0[0]+u*a[0]+v*b[0],P0[1]+u*a[1]+v*b[1]+(dz||0)].map(n=>n.toFixed(1)).join(',');
+  const poly=(pts,c)=>`<polygon points="${pts.join(' ')}" class="${c}"/>`;
+  s+=poly([pt(0,1),pt(0,0),pt(0,0,h),pt(0,1,h)],'part');            // face gauche (largeur)
+  s+=poly([pt(0,0),pt(1,0),pt(1,0,h),pt(0,0,h)],'part2');           // face droite (longueur)
+  s+=poly([pt(0,0),pt(1,0),pt(1,1),pt(0,1)],'part');                // dessus
+  s+=poly([pt(.1,.12),pt(.9,.12),pt(.9,.88),pt(.1,.88)],'thin');
+  s+=D(212,274,300,230)+D(126,243,188,274);
+  s+=L(288,126,318,126,'ext')+L(288,216,318,216,'ext')+D(310,126,310,216);
+  return s;
+}
 TYPES.manchette={label:'Manchette',prefix:'M',vh:340,redraw:['b1_nb'],
   commentHint:"Infos complémentaires : température, produit véhiculé, alimentaire, accès…",
-  dims:[{k:'hauteur',label:'Hauteur',x:338,y:84},
-        {k:'d',label:'Ø',full:'Ø de la manchette',x:200,y:245,when:f=>f.forme!=='Rectangulaire'},
-        {k:'l',label:'Longueur',x:200,y:174,when:f=>f.forme==='Rectangulaire'},
-        {k:'w',label:'Largeur',x:340,y:245,when:f=>f.forme==='Rectangulaire'}],
+  dims:[{k:'hauteur',label:'Hauteur',x:350,y:171,when:f=>NBB(f)===0},
+        {k:'hauteur',label:'Hauteur',x:338,y:84,when:f=>NBB(f)>0},
+        {k:'d',label:'Ø',full:'Ø de la manchette',x:200,y:112,when:f=>f.forme!=='Rectangulaire'&&NBB(f)===0},
+        {k:'d',label:'Ø',full:'Ø de la manchette',x:200,y:245,when:f=>f.forme!=='Rectangulaire'&&NBB(f)>0},
+        {k:'l',label:'Longueur',x:348,y:244,when:f=>f.forme==='Rectangulaire'&&NBB(f)===0},
+        {k:'l',label:'Longueur',x:200,y:174,when:f=>f.forme==='Rectangulaire'&&NBB(f)>0},
+        {k:'w',label:'Largeur',x:80,y:262,when:f=>f.forme==='Rectangulaire'&&NBB(f)===0},
+        {k:'w',label:'Largeur',x:340,y:245,when:f=>f.forme==='Rectangulaire'&&NBB(f)>0}],
   fields:[
     {k:'forme',label:'Forme',kind:'chips',options:['Ronde','Rectangulaire']},
     {k:'matiere',label:'Matière de la manchette',kind:'text',ph:'ex. acier, inox 304, PVC…'},
@@ -555,6 +583,7 @@ TYPES.manchette={label:'Manchette',prefix:'M',vh:340,redraw:['b1_nb'],
       {k:'b_id',label:'Brides identiques',kind:'yesno',when:f=>f.brides==='Deux'},
       ...brideFields(1),...brideFields(2)]}],
   svg(f){let s=MK;const rect=f.forme==='Rectangulaire',nb=f.brides==='Deux'?2:f.brides==='Une'?1:0;
+    if(!nb)return isoManchette(f,rect);
     const ty=50,by=122,cx=200,cy=245;
     s+=`<text x="16" y="22" class="tag">vue de côté</text><text x="16" y="166" class="tag">vue de dessus</text>`;
     // vue de côté : le tube et ses brides
