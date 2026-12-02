@@ -45,8 +45,8 @@ tr[data-id]{cursor:pointer}
 .msg{margin-top:12px;padding:10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:14px}
 dialog{width:min(92vw,520px);max-height:92vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:14px}
 dialog::backdrop{background:rgba(0,0,0,.55)}
-#sugg{display:none;max-height:45vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);margin-top:4px}
-#sugg button{display:block;width:100%;text-align:left;padding:13px 12px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink)}
+.recherche{font-size:18px;padding:15px 16px;border:2px solid color-mix(in srgb,var(--ink) 60%,transparent);border-radius:12px;background:var(--card);box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.recherche:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
 .vide{color:var(--mute);margin-top:24px;text-align:center}
 .prop{margin-top:12px;padding:12px;border:2px solid #e0b100;border-radius:12px;background:var(--card)}
 .prop h3{margin:0 0 6px;font-size:16px}.prop .qui{font-size:12px;color:var(--mute);margin-bottom:8px}
@@ -60,19 +60,14 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <body>
 <main>
   <div id="etat">Chargement…</div>
-  <section id="s-rech" class="on">
-    <label for="matiere">Matière</label>
-    <input id="matiere" type="search" placeholder="Tape les premières lettres…" autocomplete="off">
-    <div id="sugg"></div>
-    <div id="resultats"></div>
-  </section>
-  <section id="s-base">
-    <input id="filtre" type="search" placeholder="Filtrer (matière, lame, commentaire…)">
+  <section id="s-base" class="on">
+    <input id="filtre" type="search" class="recherche" placeholder="Rechercher une matière…" autocomplete="off" aria-label="Rechercher une matière">
     <div class="tableau"><table id="table"></table></div>
     <p class="pied" id="compte"></p>
-    <p class="pied">Touche une ligne pour la corriger. <a id="lienSheet" href="#" target="_blank" rel="noopener" hidden>Ouvrir le fichier Sheet</a></p>
+    <p class="pied">Touche une ligne pour voir sa fiche. <a id="lienSheet" href="#" target="_blank" rel="noopener" hidden>Ouvrir le fichier Sheet</a></p>
   </section>
   <section id="s-ajout">
+    <button type="button" class="btn sec" id="btnRetourGerer" hidden style="margin-top:0;margin-bottom:10px">← Retour à « Gérer »</button>
     <div id="hors" class="msg" hidden></div>
     <label for="f-m">Matière</label><input id="f-m" list="l-m" autocomplete="off">
     <datalist id="l-m"></datalist>
@@ -89,17 +84,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div id="retour" class="msg" hidden></div>
   </section>
   <section id="s-prop">
+    <button type="button" class="btn" id="btnAjouterAdm">+ Ajouter un paramètre</button>
     <p class="pied" style="margin-top:0">Propositions envoyées par l’équipe : rien n’est enregistré dans la base tant qu’un administrateur ne les a pas validées.</p>
     <div id="listeProp"></div>
   </section>
 </main>
 <dialog id="dlg"></dialog>
 <nav class="barreOnglets">
-  <button type="button" data-s="s-rech" class="on"><span data-ic="search"></span><span>Recherche</span></button>
-  <button type="button" data-s="s-base"><span data-ic="list"></span><span>Base</span></button>
+  <button type="button" data-s="s-base" class="on"><span data-ic="list"></span><span>Base</span></button>
   <a href="./" id="navAccueil"><span data-ic="home"></span><span>Accueil</span></a>
-  <button type="button" data-s="s-ajout"><span data-ic="plus"></span><span id="libAjout">Ajout</span></button>
-  <button type="button" data-s="s-prop" id="navProp" hidden><span data-ic="list"></span><span>À valider<span class="navpast" id="navPast" hidden></span></span></button>
+  <button type="button" data-s="s-ajout" id="navAjout"><span data-ic="plus"></span><span id="libAjout">Proposer</span></button>
+  <button type="button" data-s="s-prop" id="navProp" hidden><span data-ic="list"></span><span>Gérer<span class="navpast" id="navPast" hidden></span></span></button>
 </nav>
 <script src="config.js"></script>
 <script src="commun.js"></script>
@@ -119,10 +114,12 @@ function etat(txt) {
   $("#etat").style.color = off ? "var(--hot)" : "";
   $("#envoyer").disabled = off;
   $("#envoyer").textContent = ADMIN ? "Enregistrer" : "Proposer cette ligne";
-  $("#libAjout").textContent = ADMIN ? "Ajout" : "Proposer";
+  $("#libAjout").textContent = "Proposer";
   $("#hors").hidden = ADMIN && !off;
   $("#hors").textContent = off ? "Connexion requise pour enregistrer." : "Tu n’es pas administrateur : ta ligne sera envoyée comme proposition et validée par un administrateur.";
   $("#navProp").hidden = !ADMIN;
+  $("#navAjout").hidden = !!ADMIN;
+  $("#btnRetourGerer").hidden = !ADMIN;
   const ls = $("#lienSheet"); if (ls) { ls.hidden = !(ADMIN && URL_SHEET); if (URL_SHEET) ls.href = URL_SHEET; }
 }
 async function synchro() {
@@ -142,7 +139,7 @@ async function synchro() {
 function rendre() {
   const mats = [...new Set(rows.map(r => r.m))].sort(tri);
   $("#l-m").innerHTML = mats.map(m => `<option value="${esc(m)}">`).join("");
-  cartes(); tableau();
+  tableau();
 }
 function carte(r) {
   return `<div class="carte" data-id="${esc(r.id)}"><h2>${esc(r.m)}</h2><div class="grille">
@@ -154,21 +151,9 @@ function carte(r) {
     <div><span>Lubrification</span><b>${vide(r.lu)}</b></div>
     <div class="pleine"><span>Commentaire</span><b>${vide(r.c)}</b></div></div></div>`;
 }
-function cartes() {
-  const v = $("#matiere").value.trim().toLowerCase(), out = $("#resultats");
-  if (!v) { out.innerHTML = '<p class="vide">Tape les premières lettres d’une matière.</p>'; return; }
-  const l = rows.filter(r => String(r.m).toLowerCase().includes(v)).sort((a, b) => tri(a.m, b.m));
-  out.innerHTML = l.length ? l.map(carte).join("") : '<p class="vide">Aucune matière ne correspond à « ' + esc(v) + " ».</p>";
-}
-function suggerer() {
-  const v = $("#matiere").value.trim().toLowerCase(), b = $("#sugg");
-  const l = [...new Set(rows.map(r => r.m))].filter(m => String(m).toLowerCase().startsWith(v)).sort(tri);
-  b.innerHTML = v && l.length ? l.map(m => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join("") : "";
-  b.style.display = v && l.length ? "block" : "none";
-}
 function tableau() {
   const q = $("#filtre").value.toLowerCase().trim();
-  const l = rows.filter(r => !q || [r.m, r.l, r.c].join(" ").toLowerCase().includes(q)).sort((a, b) => tri(a.m, b.m));
+  const l = rows.filter(r => !q || [r.m, r.l, r.h, r.ht, r.v, r.p, r.lu, r.c].join(" ").toLowerCase().includes(q)).sort((a, b) => tri(a.m, b.m));
   $("#table").innerHTML = "<tr><th>Matière</th><th>Lame</th><th>Haut. lame</th><th>Haut. théo. + valeur</th><th>Vitesse</th><th>Passes</th><th>Lubrif.</th><th>Commentaire</th></tr>" +
     l.map(r => `<tr data-id="${esc(r.id)}"><td>${vide(r.m)}</td><td>${vide(r.l)}</td><td>${vide(r.h)}</td><td>${vide(r.ht)}</td><td>${vide(r.v)}</td><td>${vide(r.p)}</td><td>${vide(r.lu)}</td><td>${vide(r.c)}</td></tr>`).join("");
   $("#compte").textContent = l.length + " ligne" + (l.length > 1 ? "s" : "");
@@ -188,6 +173,14 @@ async function envoyer() {
     if (ADMIN) await synchro();
   } catch (e) { r.textContent = "Échec : " + e.message; }
   $("#envoyer").disabled = !navigator.onLine;
+}
+function fiche(id) {
+  const r = rows.find(x => x.id === id); if (!r) return;
+  $("#dlg").innerHTML = carte(r).replace('class="carte"', 'class="carte" style="margin-top:0"') +
+    '<button class="btn" id="fi-mod" type="button">' + (ADMIN ? "Modifier" : "Proposer une modification") + '</button><button class="btn sec" id="fi-non" type="button">Fermer</button>';
+  $("#fi-non").onclick = () => $("#dlg").close();
+  $("#fi-mod").onclick = () => { $("#dlg").close(); editer(id); };
+  $("#dlg").showModal();
 }
 function editer(id) {
   if (!navigator.onLine) { alert("Connexion requise pour corriger une ligne."); return; }
@@ -266,14 +259,15 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); $("#" + b.dataset.s).classList.add("on");
 });
-$("#matiere").oninput = () => { suggerer(); cartes(); };
-$("#matiere").onfocus = e => { e.target.select(); suggerer(); };
-$("#matiere").onkeydown = e => { if (e.key === "Enter") { $("#sugg").style.display = "none"; e.target.blur(); } };
-$("#sugg").onclick = e => { const b = e.target.closest("button[data-m]"); if (!b) return; $("#matiere").value = b.dataset.m; $("#sugg").style.display = "none"; cartes(); };
-document.addEventListener("click", e => { if (!e.target.closest("#matiere, #sugg")) $("#sugg").style.display = "none"; });
+function aller(nav, sec) {
+  document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
+  $(nav).classList.add("on"); $(sec).classList.add("on"); scrollTo(0, 0);
+}
+$("#btnAjouterAdm").onclick = () => aller("#navProp", "#s-ajout");
+$("#btnRetourGerer").onclick = () => aller("#navProp", "#s-prop");
 $("#filtre").oninput = tableau;
 $("#envoyer").onclick = envoyer;
-$("#table").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr) editer(tr.dataset.id); };
+$("#table").onclick = e => { const tr = e.target.closest("tr[data-id]"); if (tr) fiche(tr.dataset.id); };
 addEventListener("online", synchro);
 addEventListener("offline", () => etat());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) synchro(); });
