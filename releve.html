@@ -307,9 +307,9 @@ const TYPES = {
     dims:[{k:'l_tube',label:'L tube',x:200,y:36},{k:'l_axe',label:'L axe',x:200,y:222},
       {k:'d_tube',label:'Ø tube',x:200,y:128,when:f=>f.forme!=='Conique'},
       {k:'d_extr',label:'Ø extr.',full:'Ø aux extrémités (bi-tronconique)',x:118,y:160,when:f=>f.forme!=='Conique'&&yes(f.bitronc)},
-      {k:'d_petit',label:'Ø petit',full:'Ø du petit côté (gauche)',x:140,y:125,when:f=>f.forme==='Conique',bub:f=>{const L=nv(f.l_tube),l=nv(f.l_lisse);const w=(L&&l&&l<L)?Math.max(40,Math.min(170,200*l/L)):0;return {x:Math.max(140,100+w+38),y:125}}},
+      {k:'d_petit',label:'Ø petit',full:'Ø du petit côté (gauche)',x:140,y:125,when:f=>f.forme==='Conique',bub:f=>{const w=lisseW(f);return {x:Math.max(140,100+w+38),y:125}}},
       {k:'d_grand',label:'Ø grand',full:'Ø du grand côté (droite)',x:262,y:125,when:f=>f.forme==='Conique'},
-      {k:'l_lisse',label:'L lisse',full:'Longueur de la partie lisse (côté petit Ø)',x:100,y:184,opt:true,when:f=>f.forme==='Conique',bub:f=>{const L=nv(f.l_tube),l=nv(f.l_lisse);const w=(L&&l&&l<L)?Math.max(40,Math.min(170,200*l/L)):0;return {x:100+w+34,y:184}}},
+      {k:'l_lisse',label:'L lisse',full:'Longueur de la partie lisse (côté petit Ø)',x:100,y:184,opt:true,when:f=>f.forme==='Conique',bub:f=>{const w=lisseW(f);return {x:100+w+34,y:184}}},
       {k:'d_axe',label:'Ø axe',x:52,y:70}],
     fields:[
       {k:'forme',label:'Forme du tube',kind:'chips',options:['Cylindrique','Conique']},
@@ -323,7 +323,7 @@ const TYPES = {
       if(con){
         const d1=nv(f.d_petit),d2=nv(f.d_grand),mx=Math.max(d1||0,d2||0);
         let r1=34,r2=56;if(d1&&d2){r1=Math.max(14,56*d1/mx);r2=Math.max(14,56*d2/mx)}
-        const Lt=nv(f.l_tube),ll=nv(f.l_lisse),xl=100+((Lt&&ll&&ll<Lt)?Math.max(40,Math.min(170,200*ll/Lt)):0);
+        const Lt=nv(f.l_tube),ll=nv(f.l_lisse),xl=100+lisseW(f);
         const top=`${100},${cy-r1} ${xl},${cy-r1} 300,${cy-r2}`,bot=`300,${cy+r2} ${xl},${cy+r1} 100,${cy+r1}`;
         if(yes(f.garn))s+=`<polygon points="100,${cy-r1} ${xl},${cy-r1} 300,${cy-r2} 300,${cy-r2-6} ${xl},${cy-r1-6} 100,${cy-r1-6}" class="optf"/><polygon points="100,${cy+r1} ${xl},${cy+r1} 300,${cy+r2} 300,${cy+r2+6} ${xl},${cy+r1+6} 100,${cy+r1+6}" class="optf"/>`;
         s+=`<polygon points="${top} ${bot}" class="part"/>`;
@@ -707,6 +707,8 @@ function fmtDate(d){if(!d)return'';const[y,m,j]=d.split('-');return`${j}/${m}/${
 
 /* ============ Contrôles de cohérence ============ */
 const nv=v=>{const x=parseFloat(String(v??'').replace(',','.'));return isFinite(x)&&x>0?x:null};
+// Partie lisse du rouleau conique : vide = zone d'exemple (44) à renseigner, 0 = pas de partie lisse, valeur = proportionnelle au tube
+const lisseW=f=>{const raw=String(f.l_lisse==null?'':f.l_lisse).trim();if(raw==='')return 44;const l=nv(raw);if(!l)return 0;const Lt=nv(f.l_tube);if(!Lt)return 44;return l<Lt?Math.max(40,Math.min(170,200*l/Lt)):0};
 const fx=x=>+x.toFixed(2);
 function missing(it,keys){
   const t=TYPES[it.type],f=it.f||{},out=[],ks=[];const isOpt=sp=>typeof sp.opt==='function'?sp.opt(f):!!sp.opt;
@@ -743,7 +745,7 @@ function checks(it){
   if(t==='rouleau'){
     gt('l_tube','l_axe',(a,b)=>`Longueur du tube (${a} mm) plus grande que la longueur d'axe (${b} mm).`);
     if(f.forme==='Conique'){gt('d_axe','d_petit',(a,b)=>`Ø d'axe (${a} mm) plus grand que le Ø du petit côté (${b} mm).`);
-      const ll=nv(f.l_lisse),Lt=nv(f.l_tube);if(ll&&Lt&&ll>=Lt)w.push(`Partie lisse (${ll} mm) plus longue que le tube (${Lt} mm).`)}
+      if(String(f.l_lisse==null?'':f.l_lisse).trim()==='')w.push('L lisse à renseigner : mets la longueur de la partie lisse, ou 0 s\'il n\'y en a pas.');const ll=nv(f.l_lisse),Lt=nv(f.l_tube);if(ll&&Lt&&ll>=Lt)w.push(`Partie lisse (${ll} mm) plus longue que le tube (${Lt} mm).`)}
     else gt('d_axe','d_tube',(a,b)=>`Ø d'axe (${a} mm) plus grand que le Ø du tube (${b} mm).`);
     if(f.forme!=='Conique'&&yes(f.bitronc))gt('d_extr','d_tube',(a,b)=>`Bi-tronconique : Ø aux extrémités (${a} mm) plus grand que le Ø central (${b} mm).`);
     if(yes(f.hexa)){const sp=nv(f.hexa_sp),da=nv(f.d_axe);if(sp&&da&&sp>da)w.push(`Axe hexagonal : cote sur plats (${sp} mm) plus grande que le Ø d'axe (${da} mm).`)}
@@ -1149,7 +1151,8 @@ document.addEventListener('input',e=>{
       const dynPre={n_long:'pl',n_larg:'ql'}[el.dataset.f];
       if(dynPre&&t.fields){const f=draft.f,v=f[dynPre+'_1'];if(v)for(let j=2;j<20;j++){const k=dynPre+'_'+j;if(!f[k]){f[k]=v;f[k+'_auto']='1'}}
         const box=document.getElementById('dyn-'+dynPre);const spec=t.fields.flatMap(x=>x.sub||[]).find(x=>x.kind==='dyn'&&x.id===dynPre);if(box&&spec)box.innerHTML=spec.gen(f).map(y=>subHTML(y,f)).join('');}
-      if(m||(t.redraw&&t.redraw.includes(el.dataset.f)))$('plan').querySelector('svg').innerHTML=t.svg(draft.f);}
+      if(m||(t.redraw&&t.redraw.includes(el.dataset.f))||(draft.type==='rouleau'&&draft.f.forme==='Conique'))$('plan').querySelector('svg').innerHTML=t.svg(draft.f);
+      if(draft.type==='rouleau'){const vh=t.vh||250;t.dims.forEach(d=>{if(!d.bub)return;const inp=document.getElementById('d-'+d.k);if(!inp||!inp.parentElement)return;const P=d.bub(draft.f);inp.parentElement.style.left=(P.x/4)+'%';inp.parentElement.style.top=(P.y/vh*100)+'%'})}}
     else if(el.id==='e-desig')draft.desig=el.value;
     else if(el.id==='e-comment')draft.comment=el.value;
     else if(el.dataset.phc){const p=draft.photos.find(p=>p.id===el.dataset.phc);if(p)p.comment=el.value}
