@@ -35,6 +35,12 @@
 <div class="page" id="page">
   <div class="haut"><a href="index.html">← Accueil</a><h1>Phrases rapides</h1><button class="btn" id="btnActualiser" type="button">Actualiser</button></div>
   <div class="aide">Ces phrases apparaissent en boutons sous le champ « Commentaire » du bon d'intervention : un clic ajoute la phrase au commentaire. Réservé à l'administrateur. Pense à appuyer sur « Enregistrer ».</div>
+  <div class="phrase" id="defaut">
+    <strong>Commentaire prérempli du bon</strong>
+    <div class="aide" style="margin:8px 0">Texte écrit d'office dans le commentaire. Deux versions à rédiger : le pluriel est utilisé automatiquement dès 2 bandes, le singulier pour une seule. Le texte n'est remplacé que si le technicien ne l'a pas modifié.</div>
+    <label for="dS" style="font-weight:600;font-size:14px">Une bande</label><textarea id="dS" maxlength="500"></textarea>
+    <label for="dP" style="font-weight:600;font-size:14px;display:block;margin-top:8px">Plusieurs bandes</label><textarea id="dP" maxlength="500"></textarea>
+  </div>
   <div id="msg"></div>
   <div id="liste"></div>
   <div id="modif"></div>
@@ -81,7 +87,7 @@ function dessiner(focus) {
 async function charger() {
   if (modifie && !confirm('Des modifications ne sont pas enregistrées. Les abandonner et recharger la liste ?')) return;
   msg('Chargement...');
-  try { const r = await Nova.api('phrasesAdmin', null, 15000); phrases = r.phrases.map(p => ({ texte: p.texte, actif: p.actif })); marquer(false); msg(''); dessiner(); }
+  try { const r = await Nova.api('phrasesAdmin', null, 15000); phrases = r.phrases.map(p => ({ texte: p.texte, actif: p.actif })); if (r.defaut) { el('dS').value = r.defaut.s; el('dP').value = r.defaut.p; } marquer(false); msg(''); dessiner(); }
   catch (e) { msg(e.message, false); }
 }
 el('btnAjouter').onclick = () => { phrases.push({ texte: '', actif: true }); marquer(true); dessiner(phrases.length - 1); };
@@ -90,13 +96,14 @@ el('btnSauver').onclick = async () => {
   const propres = phrases.map(p => ({ texte: p.texte.replace(/\s+/g, ' ').trim(), actif: p.actif })).filter(p => p.texte);
   occupe = true; el('btnSauver').disabled = true; msg('Enregistrement...');
   try {
-    const r = await Nova.api('phrasesSauver', { phrases: propres }, 30000);
-    try { localStorage.removeItem('phrasesRapides'); } catch (e) {}
+    const r = await Nova.api('phrasesSauver', { phrases: propres, defaut: { s: el('dS').value, p: el('dP').value } }, 30000);
+    try { localStorage.removeItem('phrasesRapides'); localStorage.removeItem('commentaireDefaut'); } catch (e) {}
     phrases = propres; marquer(false); dessiner();
     msg(r.nombre + ' phrase' + (r.nombre > 1 ? 's' : '') + ' enregistrée' + (r.nombre > 1 ? 's' : '') + '. Elles apparaissent à la prochaine ouverture d\'un bon.', true);
   } catch (e) { msg(e.message, false); }
   occupe = false; el('btnSauver').disabled = false;
 };
+el('dS').oninput = el('dP').oninput = () => marquer(true);
 el('btnActualiser').onclick = charger;
 window.addEventListener('beforeunload', e => { if (modifie) { e.preventDefault(); e.returnValue = ''; } });
 

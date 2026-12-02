@@ -66,7 +66,7 @@
     </div>
     <div class="carte" id="carteBandes">
       <h2>Bandes</h2>
-      <table><thead><tr><th>Bande</th><th>Matière</th><th>Largeur</th><th>Longueur</th><th id="thCom">Commentaire</th></tr></thead><tbody id="bandes"></tbody></table>
+      <table><thead><tr><th>Bande</th><th>Matière</th><th>Largeur</th><th>Longueur</th><th id="thQte">Qté</th><th id="thCom">Commentaire</th></tr></thead><tbody id="bandes"></tbody></table>
     </div>
     <div class="carte"><h2>Commentaire</h2><div class="com" id="commentaire"></div></div>
     <div class="carte" id="cartePhotos" hidden><h2>Photos de l'intervention</h2><div class="photos" id="photos"></div></div>
@@ -126,8 +126,10 @@ async function charger() {
     b.bandes = (b.bandes || []).filter(x => [x.matiere, x.largeur, x.longueur, x.commentaire].some(v => String(v || '').trim()));   // bandes vides ignorées
     el('carteBandes').hidden = !b.bandes.length;   // bon sans bande : tableau masqué
     const avecCom = b.bandes.some(x => String(x.commentaire || '').trim());
+    const avecQte = b.bandes.some(x => (parseInt(x.quantite, 10) || 1) > 1);
+    el('thQte').hidden = !avecQte;
     el('thCom').hidden = !avecCom;
-    b.bandes.forEach((x, i) => { const tr = document.createElement('tr'); ligne(tr, [i + 1, x.matiere, x.largeur, x.longueur].concat(avecCom ? [x.commentaire || ''] : [])); el('bandes').appendChild(tr); });
+    b.bandes.forEach((x, i) => { const tr = document.createElement('tr'); ligne(tr, [i + 1, x.matiere, x.largeur, x.longueur].concat(avecQte ? [parseInt(x.quantite, 10) || 1] : []).concat(avecCom ? [x.commentaire || ''] : [])); el('bandes').appendChild(tr); });
     el('commentaire').textContent = b.commentaire || '';
     (b.photos || []).forEach(p => { const i = document.createElement('img'); i.src = p; i.alt = 'Photo de l\'intervention'; el('photos').appendChild(i); });
     el('cartePhotos').hidden = !(b.photos && b.photos.length);

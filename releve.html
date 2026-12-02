@@ -123,6 +123,7 @@
 #rel .plan .opt{fill:none;stroke:var(--accent);stroke-width:1.6}
 #rel .plan .optf{fill:var(--accent);opacity:.18;stroke:var(--accent);stroke-width:1}
 #rel .plan .tag{font:500 9px var(--f-body);fill:var(--muted)}
+#rel .hint-lisse{margin:6px 2px 0;font-size:13px;color:var(--muted)}
 #rel .bub{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:1px;pointer-events:none}
 #rel .bub span{font:600 9.5px/1 var(--f-body);color:var(--cote);background:var(--sunk);padding:1px 4px;border-radius:4px;white-space:nowrap}
 #rel .bub input, #rel .bub b{pointer-events:auto;width:72px;min-height:0;height:28px;padding:0 6px;text-align:center;font:600 13px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--ink);
@@ -303,14 +304,38 @@ const TYPES = {
       return s;}
   },
   rouleau:{label:'Rouleau',prefix:'R',vh:250,commentHint:"Infos complémentaires : humidité, abrasion, alimentaire, accès, état…",
-    dims:[{k:'l_tube',label:'L tube',x:200,y:36},{k:'l_axe',label:'L axe',x:200,y:222},{k:'d_tube',label:'Ø tube',x:200,y:128},{k:'d_extr',label:'Ø extr.',full:'Ø aux extrémités (bi-tronconique)',x:118,y:160,when:f=>yes(f.bitronc)},{k:'d_axe',label:'Ø axe',x:52,y:70}],
-    fields:[MATIERE,GARN,BITRONC,GORGES,
+    dims:[{k:'l_tube',label:'L tube',x:200,y:36},{k:'l_axe',label:'L axe',x:200,y:222},
+      {k:'d_tube',label:'Ø tube',x:200,y:128,when:f=>f.forme!=='Conique'},
+      {k:'d_extr',label:'Ø extr.',full:'Ø aux extrémités (bi-tronconique)',x:118,y:160,when:f=>f.forme!=='Conique'&&yes(f.bitronc)},
+      {k:'d_petit',label:'Ø petit',full:'Ø du petit côté (gauche)',x:140,y:125,when:f=>f.forme==='Conique',bub:f=>{const L=nv(f.l_tube),l=nv(f.l_lisse);const w=(L&&l&&l<L)?Math.max(40,Math.min(170,200*l/L)):0;return {x:Math.max(140,100+w+38),y:125}}},
+      {k:'d_grand',label:'Ø grand',full:'Ø du grand côté (droite)',x:262,y:125,when:f=>f.forme==='Conique'},
+      {k:'l_lisse',label:'L lisse',full:'Longueur de la partie lisse (côté petit Ø)',x:100,y:184,opt:true,when:f=>f.forme==='Conique',bub:f=>{const L=nv(f.l_tube),l=nv(f.l_lisse);const w=(L&&l&&l<L)?Math.max(40,Math.min(170,200*l/L)):0;return {x:100+w+34,y:184}}},
+      {k:'d_axe',label:'Ø axe',x:52,y:70}],
+    fields:[
+      {k:'forme',label:'Forme du tube',kind:'chips',options:['Cylindrique','Conique']},
+      MATIERE,GARN,{...BITRONC,when:f=>f.forme!=='Conique'},GORGES,
       {k:'ressort',label:'Axe à ressort',kind:'yesno'},
       {k:'hexa',label:'Axe hexagonal',kind:'yesno',sub:[{k:'hexa_sp',label:'Cote sur plats',kind:'num',unit:'mm'}]}],
-    svg(f){let s=MK;
+    svg(f){let s=MK;const con=f.forme==='Conique',cy=125;
       s+=`<rect x="30" y="117" width="340" height="16" class="part2"/>`;
       if(yes(f.hexa))s+=L(30,121,100,121,'thin')+L(30,129,100,129,'thin')+L(300,121,370,121,'thin')+L(300,129,370,129,'thin')+T(36,112,'hexa');
       if(yes(f.ressort)){let p='M340,125';for(let x=342;x<=362;x+=6)p+=` L${x},119 L${x+3},131`;s+=`<path d="${p}" class="opt"/>`+T(372,110,'ressort','end')}
+      if(con){
+        const d1=nv(f.d_petit),d2=nv(f.d_grand),mx=Math.max(d1||0,d2||0);
+        let r1=34,r2=56;if(d1&&d2){r1=Math.max(14,56*d1/mx);r2=Math.max(14,56*d2/mx)}
+        const Lt=nv(f.l_tube),ll=nv(f.l_lisse),xl=100+((Lt&&ll&&ll<Lt)?Math.max(40,Math.min(170,200*ll/Lt)):0);
+        const top=`${100},${cy-r1} ${xl},${cy-r1} 300,${cy-r2}`,bot=`300,${cy+r2} ${xl},${cy+r1} 100,${cy+r1}`;
+        if(yes(f.garn))s+=`<polygon points="100,${cy-r1} ${xl},${cy-r1} 300,${cy-r2} 300,${cy-r2-6} ${xl},${cy-r1-6} 100,${cy-r1-6}" class="optf"/><polygon points="100,${cy+r1} ${xl},${cy+r1} 300,${cy+r2} 300,${cy+r2+6} ${xl},${cy+r1+6} 100,${cy+r1+6}" class="optf"/>`;
+        s+=`<polygon points="${top} ${bot}" class="part"/>`;
+        if(xl>100)s+=`<rect x="100" y="${cy-r1}" width="${xl-100}" height="${2*r1}" class="part2"/><line x1="${xl}" y1="${cy-r1}" x2="${xl}" y2="${cy+r1}" class="thin"/>`;
+        s+=gorgesSVG(f,100,300,cy-(r1+r2)/2,cy+(r1+r2)/2);
+        s+=`<line x1="16" y1="125" x2="384" y2="125" class="axis"/>`;
+        s+=L(100,cy-r1-8,100,28,'ext')+L(300,cy-r2-8,300,28,'ext')+D(100,36,300,36);
+        s+=L(30,133,30,230,'ext')+L(370,133,370,230,'ext')+D(30,222,370,222);
+        s+=D(106,cy-r1,106,cy+r1)+D(294,cy-r2,294,cy+r2);
+        if(xl>100)s+=L(xl,cy+r1,xl,191,'ext')+L(100,cy+r1,100,191,'ext')+D(100,184,xl,184);
+        s+=L(30,117,64,117,'ext')+L(30,133,64,133,'ext')+DD(56,117,133);
+        return s;}
       if(yes(f.garn))s+= yes(f.bitronc)?`<polygon points="100,83 160,75 240,75 300,83 300,77 240,69 160,69 100,77" class="optf"/><polygon points="100,167 160,175 240,175 300,167 300,173 240,181 160,181 100,173" class="optf"/>`:`<rect x="100" y="69" width="200" height="6" class="optf"/><rect x="100" y="175" width="200" height="6" class="optf"/>`;
       s+= yes(f.bitronc)?`<polygon points="100,83 160,75 240,75 300,83 300,167 240,175 160,175 100,167" class="part"/><line x1="160" y1="75" x2="160" y2="175" class="thin"/><line x1="240" y1="75" x2="240" y2="175" class="thin"/>`:`<rect x="100" y="75" width="200" height="100" rx="2" class="part"/>`;
       s+=gorgesSVG(f,100,300,75,175);
@@ -612,7 +637,7 @@ TYPES.manchette={label:'Manchette',prefix:'M',vh:340,redraw:['b1_nb'],
 };
 TYPES.manchette.defaults={forme:'Ronde',brides:'Aucune'};
 TYPES.bande.defaults={guide:'0',tass:'Non',bords:'Non'};
-TYPES.rouleau.defaults={gorges:'0'};
+TYPES.rouleau.defaults={gorges:'0',forme:'Cylindrique'};
 TYPES.tambour.defaults={garn:'Non',gorges:'0'};
 const ORDER=['bande','rouleau','tambour','garnissage','tuyau','manchette','convoyeur','joints','autre'];
 let jointsOpen=false, rdvDel=false;
@@ -634,7 +659,11 @@ const GLYPH={
 
 /* ============ État ============ */
 const KEY='releve-commercial-v2';
-let PROFIL={nom:'',email:''};
+let PROFIL={nom:'',email:'',commerciaux:[]},PROFIL_ERR='';
+const PROFK='releve-profil-v1';
+try{const c=JSON.parse(localStorage.getItem(PROFK)||'null');const se=Nova.session&&Nova.session();if(c&&c.nom&&c.email)PROFIL={nom:c.nom,email:c.email,commerciaux:c.commerciaux||[]}}catch(e){}   // profil gardé : le récapitulatif fonctionne même sans réseau
+async function chargerProfil(){for(let t=0;t<3;t++){try{const p=await Nova.api('releveProfil',null,20000);PROFIL={nom:p.nom||'',email:p.email||'',commerciaux:p.commerciaux||[]};PROFIL_ERR='';try{if(PROFIL.nom&&PROFIL.email)localStorage.setItem(PROFK,JSON.stringify(PROFIL))}catch(e){}stockFill(6);break}catch(e){PROFIL_ERR=e.message||'erreur de connexion';if(/session|acc[eè]s|droit/i.test(PROFIL_ERR))break;await new Promise(r=>setTimeout(r,2500))}}if(view==='recap')render(false)}
+window.addEventListener('online',()=>{if(!PROFIL.email)chargerProfil()});
 const today=()=>{const d=new Date();return d.toISOString().slice(0,10)};
 const nowTime=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -713,8 +742,10 @@ function checks(it){
   }
   if(t==='rouleau'){
     gt('l_tube','l_axe',(a,b)=>`Longueur du tube (${a} mm) plus grande que la longueur d'axe (${b} mm).`);
-    gt('d_axe','d_tube',(a,b)=>`Ø d'axe (${a} mm) plus grand que le Ø du tube (${b} mm).`);
-    if(yes(f.bitronc))gt('d_extr','d_tube',(a,b)=>`Bi-tronconique : Ø aux extrémités (${a} mm) plus grand que le Ø central (${b} mm).`);
+    if(f.forme==='Conique'){gt('d_axe','d_petit',(a,b)=>`Ø d'axe (${a} mm) plus grand que le Ø du petit côté (${b} mm).`);
+      const ll=nv(f.l_lisse),Lt=nv(f.l_tube);if(ll&&Lt&&ll>=Lt)w.push(`Partie lisse (${ll} mm) plus longue que le tube (${Lt} mm).`)}
+    else gt('d_axe','d_tube',(a,b)=>`Ø d'axe (${a} mm) plus grand que le Ø du tube (${b} mm).`);
+    if(f.forme!=='Conique'&&yes(f.bitronc))gt('d_extr','d_tube',(a,b)=>`Bi-tronconique : Ø aux extrémités (${a} mm) plus grand que le Ø central (${b} mm).`);
     if(yes(f.hexa)){const sp=nv(f.hexa_sp),da=nv(f.d_axe);if(sp&&da&&sp>da)w.push(`Axe hexagonal : cote sur plats (${sp} mm) plus grande que le Ø d'axe (${da} mm).`)}
   }
   if(t==='rouleau'||t==='tambour'){const n=f.gorges==='2'?2:f.gorges==='1'?1:0;
@@ -850,11 +881,11 @@ function planHTML(it,edit){
   const t=TYPES[it.type],vh=t.vh||250;
   if(t.free)return '';
   const bubs=t.dims.filter(d=>!d.when||d.when(it.f)).map(d=>{
-    const pos=`left:${d.x/4}%;top:${d.y/vh*100}%`;const v=it.f[d.k]||'';
+    const P=d.bub?d.bub(it.f):d;const pos=`left:${P.x/4}%;top:${P.y/vh*100}%`;const v=it.f[d.k]||'';
     return edit?`<div class="bub" style="${pos}"><span>${d.label}</span><input type="text" id="d-${d.k}" data-f="${d.k}" inputmode="decimal" value="${esc(v)}" placeholder="—" aria-label="${esc(d.full||d.label)} en mm" class="${d.req?'req':''}"></div>`
                :`<div class="bub" style="${pos}"><span>${d.label.replace(' *','')}</span><b class="${v?'':'vide'}">${v?esc(v):'—'}</b></div>`;
   }).join('');
-  return `<div class="plan" style="aspect-ratio:400/${vh}"><svg viewBox="0 0 400 ${vh}" role="img" aria-label="Plan de principe ${t.label}">${t.svg(it.f)}</svg>${bubs}</div>`;
+  return `<div class="plan" style="aspect-ratio:400/${vh}"><svg viewBox="0 0 400 ${vh}" role="img" aria-label="Plan de principe ${t.label}">${t.svg(it.f)}</svg>${bubs}</div>${edit&&it.type==='rouleau'&&it.f.forme==='Conique'?'<p class="hint-lisse">L lisse : mettre 0 s\'il n\'y a pas de partie lisse, le cône démarre alors au début du rouleau.</p>':''}`;
 }
 function cotesHTML(){
   if(!draft.cotes||!draft.cotes.length)draft.cotes=[{id:uid(),label:'',val:''}];
@@ -870,10 +901,10 @@ function renderEdit(){
   ${t.free?`<h2>Cotes et informations</h2>
   <div class="card stack"><div class="stack" id="cotes">${cotesHTML()}</div>
     <button class="btn" data-act="add-cote">+ Ajouter une ligne</button></div>
-  ${t.fields.length?`<div class="card" id="fields">${t.fields.map(sp=>fieldHTML(sp,draft.f)).join('')}</div>`:''}`:`<h2>Plan de principe · cotes en mm</h2>
+  ${t.fields.length?`<div class="card" id="fields">${t.fields.filter(sp=>!sp.when||sp.when(draft.f)).map(sp=>fieldHTML(sp,draft.f)).join('')}</div>`:''}`:`<h2>Plan de principe · cotes en mm</h2>
   <div id="plan">${planHTML(draft,true)}</div>
   <div id="checks">${checksHTML(draft,true)}</div>
-  <div class="card" id="fields">${t.fields.map(sp=>fieldHTML(sp,draft.f)).join('')}</div>`}
+  <div class="card" id="fields">${t.fields.filter(sp=>!sp.when||sp.when(draft.f)).map(sp=>fieldHTML(sp,draft.f)).join('')}</div>`}
   <h2>Photos</h2>
   <div class="card stack">
     <div class="photos" id="photos">${photosHTML()}</div>
@@ -925,7 +956,7 @@ function renderRecap(){
   setTop(`<button class="icon-btn" data-act="back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg></button><h1>Récapitulatif<span class="hsub">${esc(state.rdv.client)}</span></h1>`);
   let h=`<div class="card stack"><div class="lbl">Envoi du compte rendu</div>
     ${PROFIL.email?`<p class="note" style="margin:0">Le mail (client, interlocuteur, date, heure, objet) sera envoyé à <b class="mailto">${esc(PROFIL.email)}</b> depuis info@novafit.fr, avec <b>un PDF numéroté par relevé</b> (sans nom de client, transmissible tel quel à un fournisseur).</p>`
-      :`<p class="err" style="margin:0">${PROFIL.nom?`Aucune boîte email n'est enregistrée pour ton compte : renseigne-la dans Maintenance &gt; Utilisateurs.`:`Tu es connecté avec un code commun, sans compte personnel : déconnecte-toi (accueil) et reconnecte-toi avec ton code personnel, qui a une boîte email.`} Tu peux déjà voir le PDF.</p>`}</div>
+      :`<p class="err" style="margin:0">${PROFIL.nom?`Aucune boîte email n'est enregistrée pour ton compte : renseigne-la dans Maintenance &gt; Utilisateurs.`:PROFIL_ERR?`Ton profil n'a pas pu être chargé (${esc(PROFIL_ERR)}). Ton relevé est gardé sur le téléphone : touche « Réessayer ».`:`Profil en cours de chargement… touche « Réessayer » si ça dure.`} Tu peux déjà voir le PDF.</p>${PROFIL.nom||PROFIL.email?'':'<button class="btn" data-act="profil" style="margin-top:8px">Réessayer</button>'}`}${PROFIL.email&&(PROFIL.commerciaux||[]).length?`<label class="lbl" for="copie" style="margin-top:6px">Mettre un commercial en copie du mail ?</label><select id="copie"><option value="">Non, personne</option>${PROFIL.commerciaux.map(n=>`<option${state.rdv.copie===n?' selected':''}>${esc(n)}</option>`).join('')}</select>`:''}</div>
     <div id="recap">${recapBody()}</div>`;
   $('app').innerHTML=h;
   bar(`<button class="btn" data-act="pdf">Voir le PDF</button><button class="btn primary" data-act="send" ${PROFIL.email?'':'disabled'}>Envoyer le rapport de visite</button>`);
@@ -1053,7 +1084,7 @@ async function send(){
     }
     if(!state.idEnvoi){state.idEnvoi='R'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);save()}
     const r=state.rdv;
-    const payload={idEnvoi:state.idEnvoi,client:r.client,date:r.date,heure:r.heure,contact:r.contact,lieu:r.lieu,notes:r.notes,docs};
+    const payload={idEnvoi:state.idEnvoi,client:r.client,date:r.date,heure:r.heure,contact:r.contact,lieu:r.lieu,notes:r.notes,docs,copie:r.copie?[r.copie]:[]};
     let rep;
     if(!navigator.onLine){rep=null}
     else{
@@ -1126,6 +1157,7 @@ document.addEventListener('input',e=>{
   }
 });
 document.addEventListener('change',e=>{
+  if(e.target.id==='copie'){state.rdv.copie=e.target.value;save();return}
   if(e.target.id==='ack'&&draft){draft.ack=e.target.checked;draft.ackKey=checks(draft).join('|');updChecks();return}
 
   if(e.target.id==='ph-cam'||e.target.id==='ph-gal'){addPhotos([...e.target.files]);e.target.value=''}
@@ -1133,7 +1165,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.chip){const k=b.dataset.chip,v=b.dataset.val;draft.f[k]=draft.f[k]===v?'':v;
-    $('fields').innerHTML=TYPES[draft.type].fields.map(sp=>fieldHTML(sp,draft.f)).join('');
+    $('fields').innerHTML=TYPES[draft.type].fields.filter(sp=>!sp.when||sp.when(draft.f)).map(sp=>fieldHTML(sp,draft.f)).join('');
     $('plan').innerHTML=planHTML(draft,true);updChecks();return}
   if(b.dataset.add){jointsOpen=false;draft={id:uid(),type:b.dataset.add,desig:'',qty:1,f:{...(TYPES[b.dataset.add].defaults||{})},cotes:[],photos:[],comment:''};view='edit';render(true);return}
   if(b.dataset.open){openItem(state.items.find(i=>i.id===b.dataset.open));return}
@@ -1176,6 +1208,7 @@ document.addEventListener('click',e=>{
     case 'recap':view='recap';render(true);break;
     case 'back':view='rdv';render(true);break;
     case 'send':send();break;
+    case 'profil':{const b=document.querySelector('[data-act="profil"]');if(b){b.disabled=true;b.textContent='Chargement…'}chargerProfil().then(()=>{if(PROFIL_ERR)toast('Toujours impossible : '+PROFIL_ERR)});break}
     case 'pdf':viewPDF();break;
   }
 });
@@ -1184,7 +1217,7 @@ document.addEventListener('click',e=>{
   const hh=()=>{const e=document.querySelector('.enteteApp');document.getElementById('rel').style.setProperty('--hh',(e?e.offsetHeight:64)+'px')};
   hh();window.addEventListener('resize',hh);setTimeout(hh,300);
   render(true);
-  try{const p=await Nova.api('releveProfil',null,15000);PROFIL={nom:p.nom||'',email:p.email||''};stockFill(6);if(view==='recap')render(false)}catch(e){toast('Profil non chargé : '+e.message)}
+  await chargerProfil();if(PROFIL_ERR)toast('Profil non chargé : '+PROFIL_ERR);
 })();
 
 

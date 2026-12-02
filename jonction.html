@@ -44,14 +44,14 @@ th{position:sticky;top:0;background:var(--bg);font-weight:650}
 
 .btn:disabled{opacity:.45}
 .msg{margin-top:12px;padding:10px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:14px}
-tr[data-n]{cursor:pointer}
+tr[data-i]{cursor:pointer}
 .btn.sec{background:none;color:var(--acc);border:1px solid var(--line)}
 .btn.sup{background:var(--hot);color:#fff}
 dialog{width:min(92vw,520px);max-height:92vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:14px}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .logo{display:block;width:100%;max-width:320px;margin:0 auto 4px;background:#fff;padding:8px 14px;border-radius:8px}
-#sugg{display:none;max-height:45vh;overflow-y:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);margin-top:4px}
-#sugg button{display:block;width:100%;text-align:left;padding:13px 12px;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;color:var(--ink)}
+.recherche{font-size:18px;padding:15px 16px;border:2px solid color-mix(in srgb,var(--ink) 60%,transparent);border-radius:12px;background:var(--card);box-shadow:0 1px 6px rgba(0,0,0,.12)}
+.recherche:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent)}
 .vide{color:var(--mute);margin-top:24px;text-align:center}
   [hidden] { display:none !important; }
   #f-m, #e-m { text-transform: uppercase; }
@@ -68,17 +68,11 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <body>
 <main>
   <div id="etat">Chargement…</div>
-  <section id="s-rech" class="on">
-    <label for="matiere">Matière</label>
-    <input id="matiere" type="search" placeholder="Tape les premières lettres…" autocomplete="off">
-    <div id="sugg"></div>
-    <div id="resultats"></div>
-  </section>
-  <section id="s-base">
-    <input id="filtre" type="search" placeholder="Filtrer (matière, presse, accessoire…)">
+  <section id="s-base" class="on">
+    <input id="filtre" type="search" class="recherche" placeholder="Rechercher une matière, une presse…" autocomplete="off" aria-label="Rechercher">
     <div class="tableau"><table id="table"></table></div>
     <p class="pied" id="compte"></p>
-    <p class="pied">Touche une ligne pour la corriger (code administrateur).</p>
+    <p class="pied">Touche une ligne pour voir sa fiche.</p>
     <div id="outilUnites" hidden style="margin-top:14px;padding:14px;border:2px solid #e0b100;border-radius:14px;background:var(--warnbg,#fff3cd);color:var(--warnink,#5c4400)">
       <b>Uniformiser les temps (s / min)</b>
       <p class="pied" id="infoUnites" style="margin:6px 0 10px"></p>
@@ -87,6 +81,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     </div>
   </section>
   <section id="s-ajout">
+    <button type="button" class="btn sec" id="btnRetourGerer" hidden style="margin-top:0;margin-bottom:10px">← Retour à « Gérer »</button>
     <div id="hors" class="msg" style="display:none">Connexion requise pour enregistrer un paramètre.</div>
     <label for="f-m">Matière</label><input id="f-m" list="l-m" autocomplete="off">
     <label for="f-p">Presse</label><input id="f-p" list="l-p" autocomplete="off">
@@ -103,17 +98,17 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     <div id="retour"></div>
   </section>
   <section id="s-prop">
+    <button type="button" class="btn" id="btnAjouterAdm">+ Ajouter un paramètre</button>
     <p class="pied" style="margin-top:0">Propositions envoyées par l’équipe : rien n’est enregistré dans la base tant qu’un administrateur ne les a pas validées.</p>
     <div id="listeProp"></div>
   </section>
 </main>
 <dialog id="dlg"></dialog>
 <nav class="barreOnglets">
-  <button type="button" data-s="s-rech" class="on"><span data-ic="search"></span><span>Recherche</span></button>
-  <button type="button" data-s="s-base"><span data-ic="list"></span><span>Base</span></button>
+  <button type="button" data-s="s-base" class="on"><span data-ic="list"></span><span>Base</span></button>
   <a href="./" id="navAccueil"><span data-ic="home"></span><span>Accueil</span></a>
-  <button type="button" data-s="s-ajout"><span data-ic="plus"></span><span id="libAjout">Ajout</span></button>
-  <button type="button" data-s="s-prop" id="navProp" hidden><span data-ic="list"></span><span>À valider<span class="navpast" id="navPast" hidden></span></span></button>
+  <button type="button" data-s="s-ajout" id="navAjout"><span data-ic="plus"></span><span id="libAjout">Proposer</span></button>
+  <button type="button" data-s="s-prop" id="navProp" hidden><span data-ic="list"></span><span>Gérer<span class="navpast" id="navPast" hidden></span></span></button>
 </nav>
 
 <script src="config.js"></script>
@@ -161,11 +156,13 @@ function etat() {
   const peutProposer = !!ADMIN || (window.Nova && Nova.peut("jonction"));
   $("#envoyer").disabled = off || !peutProposer;
   $("#envoyer").textContent = ADMIN ? "Enregistrer le paramètre" : "Proposer ce paramètre";
-  $("#libAjout").textContent = ADMIN ? "Ajout" : "Proposer";
+  $("#libAjout").textContent = "Proposer";
   $("#hors").style.display = (off || !peutProposer || !ADMIN) ? "block" : "none";
   $("#hors").textContent = off ? "Connexion requise pour enregistrer un paramètre." : !peutProposer ? MSG_ADMIN : "Tu n’es pas administrateur : ton paramètre sera envoyé comme proposition et validé par un administrateur.";
   const adm = !!ADMIN && window.Nova && Nova.peut("admin");
   $("#navProp").hidden = !adm;
+  $("#navAjout").hidden = adm;
+  $("#btnRetourGerer").hidden = !adm;
 }
 
 async function synchro() {
@@ -195,26 +192,13 @@ function rendre() {
   MATS = mats;
   $("#l-m").innerHTML = mats.map(m => `<option value="${esc(m)}">`).join("");
   $("#l-p").innerHTML = [...new Set(rows.map(r => r.p))].sort(tri).map(p => `<option value="${esc(p)}">`).join("");
-  cartes(); tableau(); majOutilUnites();
+  tableau(); majOutilUnites();
 }
 
-function suggerer() {
-  const v = $("#matiere").value.trim().toLowerCase(), b = $("#sugg");
-  const l = MATS.filter(m => String(m).toLowerCase().startsWith(v));
-  b.innerHTML = l.map(m => `<button type="button" data-m="${esc(m)}">${esc(m)}</button>`).join("") ||
-    '<p class="vide" style="margin:12px">Aucune matière ne commence par « ' + esc(v) + " ».</p>";
-  b.style.display = "block";
-}
-
-function cartes() {
-  const v = $("#matiere").value.trim().toLowerCase(), out = $("#resultats");
-  const m = MATS.find(x => String(x).toLowerCase() === v);
-  if (m === undefined) { out.innerHTML = '<p class="vide">' + (v ? "Choisis une matière dans la liste." : "Tape les premières lettres d’une matière.") + "</p>"; return; }
-  const sel = rows.filter(r => r.m === m);
-  const presses = [...new Set(sel.map(r => r.p))].sort(tri);
-  out.innerHTML = presses.map(p => {
-    const l = sel.filter(r => r.p === p).sort((a, b) => String(b.d).localeCompare(String(a.d)));
-    return l.map((r, i) => `<div class="carte"><h2>${vide(p)}${l.length > 1 && i === 0 ? '<span class="tag">le plus récent</span>' : ""}</h2>
+function fiche(i) {
+  const r = rows[i]; if (!r) return;
+  const peutModif = !!r.n && (ADMIN || (window.Nova && Nova.peut("jonction")));
+  $("#dlg").innerHTML = `<div class="carte" style="margin-top:0"><h2>${vide(r.m)} · ${vide(r.p)}</h2>
       <div class="grille">
         <div><span>Température supérieure</span><b>${vide(r.ts)}</b></div>
         <div><span>Température inférieure</span><b>${vide(r.ti)}</b></div>
@@ -222,16 +206,20 @@ function cartes() {
         <div><span>Temps</span><b>${vide(tempsAffiche(r.t))}</b></div>
         <div class="pleine"><span>Accessoire</span><b>${vide(r.a)}</b></div>
         <div class="pleine"><span>Commentaire</span><b>${vide(r.c)}</b></div>
-      </div><div class="pied">Validé le ${esc(dateFr(r.d)) || "—"}</div></div>`).join("");
-  }).join("");
+      </div><div class="pied">Validé le ${esc(dateFr(r.d)) || "—"}</div></div>` +
+    (peutModif ? '<button class="btn" id="fi-mod" type="button">' + (ADMIN ? "Modifier" : "Proposer une modification") + '</button>' : "") +
+    '<button class="btn sec" id="fi-non" type="button">Fermer</button>';
+  $("#fi-non").onclick = () => $("#dlg").close();
+  if (peutModif) $("#fi-mod").onclick = () => { $("#dlg").close(); editer(r.n); };
+  $("#dlg").showModal();
 }
 
 function tableau() {
   const q = $("#filtre").value.toLowerCase().trim();
-  const l = rows.filter(r => !q || [r.m, r.p, r.a, r.c].join(" ").toLowerCase().includes(q))
+  const l = rows.filter(r => !q || [r.m, r.p, r.a, r.c, r.ts, r.ti, r.pr, r.t].join(" ").toLowerCase().includes(q))
                 .sort((a, b) => tri(a.m, b.m) || tri(a.p, b.p));
   $("#table").innerHTML = "<tr><th>Matière</th><th>Presse</th><th>T° sup.</th><th>T° inf.</th><th>Pression</th><th>Temps</th><th>Accessoire</th><th>Commentaire</th><th>Date</th></tr>" +
-    l.slice(0, 300).map(r => `<tr${r.n ? ' data-n="' + r.n + '"' : ""}><td>${vide(r.m)}</td><td>${vide(r.p)}</td><td>${vide(r.ts)}</td><td>${vide(r.ti)}</td><td>${vide(r.pr)}</td><td>${vide(tempsAffiche(r.t))}</td><td>${vide(r.a)}</td><td>${vide(r.c)}</td><td>${esc(dateFr(r.d))}</td></tr>`).join("");
+    l.slice(0, 300).map(r => `<tr data-i="${rows.indexOf(r)}"><td>${vide(r.m)}</td><td>${vide(r.p)}</td><td>${vide(r.ts)}</td><td>${vide(r.ti)}</td><td>${vide(r.pr)}</td><td>${vide(tempsAffiche(r.t))}</td><td>${vide(r.a)}</td><td>${vide(r.c)}</td><td>${esc(dateFr(r.d))}</td></tr>`).join("");
   $("#compte").textContent = l.length + " ligne(s)" + (l.length > 300 ? " (300 affichées, affine le filtre)" : "");
 }
 
@@ -458,17 +446,15 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
   b.classList.add("on"); $("#" + b.dataset.s).classList.add("on");
 });
-$("#matiere").oninput = () => { suggerer(); cartes(); };
-$("#matiere").onfocus = e => { e.target.select(); suggerer(); };
-$("#matiere").onkeydown = e => { if (e.key === "Enter") { $("#sugg").style.display = "none"; e.target.blur(); } };
-$("#sugg").onclick = e => {
-  const b = e.target.closest("button[data-m]"); if (!b) return;
-  $("#matiere").value = b.dataset.m; $("#sugg").style.display = "none"; cartes();
-};
-document.addEventListener("click", e => { if (!e.target.closest("#matiere, #sugg")) $("#sugg").style.display = "none"; });
+function aller(nav, sec) {
+  document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("on"));
+  $(nav).classList.add("on"); $(sec).classList.add("on"); scrollTo(0, 0);
+}
+$("#btnAjouterAdm").onclick = () => aller("#navProp", "#s-ajout");
+$("#btnRetourGerer").onclick = () => aller("#navProp", "#s-prop");
 $("#filtre").oninput = tableau;
 $("#envoyer").onclick = envoyer;
-$("#table").onclick = e => { const tr = e.target.closest("tr[data-n]"); if (tr) editer(+tr.dataset.n); };
+$("#table").onclick = e => { const tr = e.target.closest("tr[data-i]"); if (tr) fiche(+tr.dataset.i); };
 addEventListener("online", synchro);
 addEventListener("offline", etat);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { synchro(); chargerProps(); } });

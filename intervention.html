@@ -26,6 +26,7 @@
   input, select, textarea { color: var(--ink); width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
   .ligne { display: flex; gap: 8px; }
   .ligne > div { flex: 1; }
+  .ligne > .qteB { flex: 0 0 72px; }
   .bande { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; margin-top: 10px; position: relative; }
   .bande .titre { font-weight: 700; font-size: 13px; color: var(--mute); }
   .suppr { position: absolute; top: 6px; right: 8px; background: none; border: none; color: #d33; font-size: 20px; }
@@ -158,9 +159,10 @@ function urlApiRenseignee() { return URL_API !== '' && URL_API.indexOf('COLLE_IC
 const CLE_ATTENTE = 'bonsEnAttente';
 const CLE_TECHNICIENS = 'techniciensMemorises';
 const VERSION_PAGE = '2026-11-23-b';
-const COMMENTAIRE_SINGULIER = 'Intervention sur site pour la mise en longueur + jonction + réglage bande client. A contrôler en production';
-const COMMENTAIRE_PLURIEL = 'Intervention sur site pour les mises en longueur + jonctions + réglages bandes client. A contrôler en production';
+let COMMENTAIRE_SINGULIER = 'Intervention sur site pour la mise en longueur + jonction + réglage bande client. A contrôler en production';
+let COMMENTAIRE_PLURIEL = 'Intervention sur site pour les mises en longueur + jonctions + réglages bandes client. A contrôler en production';
 let commentaireAuto = '';
+try { const cd = JSON.parse(localStorage.getItem('commentaireDefaut') || 'null'); if (cd && cd.s && cd.p) { COMMENTAIRE_SINGULIER = cd.s; COMMENTAIRE_PLURIEL = cd.p; } } catch (e) {}
 const DELAI_MAX_MS = 90000;        // renvoi des bons en attente (arrière-plan)
 const DELAI_ENVOI_MS = 20000;      // envoi à la validation : au-delà, le bon reste en attente et on revient à l'accueil
 // Ouvert depuis « Commandes en cours » : ?doc=<id du PDF>&cd=<N° de commande>&client=<client>
@@ -339,6 +341,13 @@ async function chargerPhrases() {
     const r = await Nova.api('phrases', null, 8000);
     dessinerPhrases(r.phrases);
     try { localStorage.setItem(CLE_PHRASES, JSON.stringify(r.phrases)); } catch (e) {}
+    if (r.defaut && r.defaut.s && r.defaut.p && (r.defaut.s !== COMMENTAIRE_SINGULIER || r.defaut.p !== COMMENTAIRE_PLURIEL)) {
+      COMMENTAIRE_SINGULIER = r.defaut.s; COMMENTAIRE_PLURIEL = r.defaut.p;
+      try { localStorage.setItem('commentaireDefaut', JSON.stringify(r.defaut)); } catch (e) {}
+      const z = document.getElementById('commentaire');
+      const anc = commentaireAuto;
+      if (z.value === anc) { const nb = document.querySelectorAll('.bande').length; const v = nb === 0 ? '' : nb > 1 ? COMMENTAIRE_PLURIEL : COMMENTAIRE_SINGULIER; z.value = v; commentaireAuto = v; }
+    }
   } catch (e) { /* hors ligne ou script pas à jour : on garde la liste enregistrée */ }
 }
 
@@ -377,7 +386,7 @@ function capturerBrouillon(avecPhotos) {
       autreTechnicien: v('autreTechnicien'), commentaire: v('commentaire'), arriveeH: v('arriveeH'), arriveeM: v('arriveeM'), finH: v('finH'), finM: v('finM') },
     techs: [...document.querySelectorAll('#techniciens input:checked')].map(c => c.value),
     bandes: [...document.querySelectorAll('.bande')].map(b => ({ matiere: b.querySelector('.matiere').value, largeur: b.querySelector('.largeur').value,
-      longueur: b.querySelector('.longueur').value, commentaire: b.querySelector('.commentaireBande').value })),
+      longueur: b.querySelector('.longueur').value, quantite: b.querySelector('.qte').value, commentaire: b.querySelector('.commentaireBande').value })),
     commentaireAuto: commentaireAuto,
     photos: avecPhotos ? photos.slice() : []
   };
@@ -420,7 +429,7 @@ function restaurerBrouillon() {
     ajouterBande();
     const d = document.querySelector('.bande:last-child');
     d.querySelector('.matiere').value = x.matiere || ''; d.querySelector('.largeur').value = x.largeur || '';
-    d.querySelector('.longueur').value = x.longueur || ''; d.querySelector('.commentaireBande').value = x.commentaire || '';
+    d.querySelector('.longueur').value = x.longueur || ''; d.querySelector('.qte').value = x.quantite || '1'; d.querySelector('.commentaireBande').value = x.commentaire || '';
   });
   renumeroter();
   commentaireAuto = b.commentaireAuto != null ? b.commentaireAuto : '';
@@ -570,7 +579,8 @@ function ajouterBande() {
     '<div class="titre"></div><button class="suppr" onclick="supprimerBande(this)">×</button>' +
     '<label>Matière</label><input class="matiere">' +
     '<div class="ligne"><div><label>Largeur</label><input class="largeur"></div>' +
-    '<div><label>Longueur</label><input class="longueur"></div></div>' +
+    '<div><label>Longueur</label><input class="longueur"></div>' +
+    '<div class="qteB"><label>Qté</label><input class="qte" type="number" inputmode="numeric" min="1" max="999" step="1" value="1"></div></div>' +
     '<label>Commentaire</label><textarea class="commentaireBande" rows="2"></textarea>';
   document.getElementById('bandes').appendChild(div);
   renumeroter();
@@ -702,6 +712,7 @@ async function valider() {
     matiere: b.querySelector('.matiere').value,
     largeur: b.querySelector('.largeur').value,
     longueur: b.querySelector('.longueur').value,
+    quantite: Math.max(1, Math.min(999, parseInt(b.querySelector('.qte').value, 10) || 1)),
     commentaire: b.querySelector('.commentaireBande').value
   })).filter(b => [b.matiere, b.largeur, b.longueur, b.commentaire].some(v => String(v).trim() !== ''));   // bande vide ignorée
 

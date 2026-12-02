@@ -74,8 +74,9 @@
   function construire() {
     document.querySelectorAll('.rond[data-ic]').forEach(function (e) { e.innerHTML = svg(e.getAttribute('data-ic'), 28); });
     const actif = ongletActif();
-    if (actif !== 'jonction') document.body.classList.add('avecBarre');
-    if (actif !== 'jonction') document.body.classList.add('avecEntete');
+    const propre = actif === 'jonction' || fichierCourant() === 'decoupe.html';   // pages avec leur propre barre du bas
+    if (!propre) document.body.classList.add('avecBarre');
+    if (!propre) document.body.classList.add('avecEntete');
     const s = session();
 
     {
@@ -96,7 +97,7 @@
       maj();
     }
 
-    if (actif === 'jonction') { // Jonction garde son propre bandeau (mêmes icônes, bouton Accueil au centre)
+    if (propre) { // Jonction et Découpe gardent son propre bandeau (mêmes icônes, bouton Accueil au centre)
       document.querySelectorAll('[data-ic]').forEach(function (e) { e.innerHTML = svg(e.getAttribute('data-ic'), 22); });
       return;
     }
